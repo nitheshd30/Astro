@@ -293,13 +293,6 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private val _useOfflineCpuMode = MutableStateFlow(false)
-    val useOfflineCpuMode: StateFlow<Boolean> = _useOfflineCpuMode.asStateFlow()
-
-    fun toggleOfflineCpuMode(enable: Boolean) {
-        _useOfflineCpuMode.value = enable
-    }
-
     fun sendChatMessage(question: String) {
         if (question.isBlank()) return
         val profileId = _activeProfile.value?.id ?: 0L
@@ -315,10 +308,7 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
             repository.insertChatMessage(profileId, "user", question)
         }
 
-        val isCloudMode = !_useOfflineCpuMode.value
-        if (isCloudMode) {
-            _cloudQueriesUsed.value += 1
-        }
+        _cloudQueriesUsed.value += 1
 
         _isChatLoading.value = true
         val currentChart = _activeChart.value
@@ -328,8 +318,7 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
                 chart = currentChart,
                 partnerChart = _partnerChart.value,
                 userQuestion = question,
-                previousMessages = historyBeforeQuestion.takeLast(6),
-                forceOfflineCpuMode = _useOfflineCpuMode.value
+                previousMessages = historyBeforeQuestion.takeLast(6)
             )
             val updatedList = (_chatHistoryMap[profileId] ?: emptyList()).toMutableList()
             updatedList.add(Pair("model", response))

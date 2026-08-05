@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,15 +27,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeveloperBoard
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
@@ -45,7 +46,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -74,7 +75,6 @@ import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
 import com.example.viewmodel.GoogleAccountUser
 import com.example.viewmodel.KundaliViewModel
-import com.example.viewmodel.UserPlan
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +83,7 @@ fun ChatbotScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val allProfiles by viewModel.allProfiles.collectAsState()
     val activeProfile by viewModel.activeProfile.collectAsState()
     val activeChart by viewModel.activeChart.collectAsState()
@@ -90,7 +91,6 @@ fun ChatbotScreen(
     val partnerChart by viewModel.partnerChart.collectAsState()
     val messages by viewModel.chatMessages.collectAsState()
     val isLoading by viewModel.isChatLoading.collectAsState()
-    val useOfflineCpuMode by viewModel.useOfflineCpuMode.collectAsState()
 
     val userAccount by viewModel.userAccount.collectAsState()
     val cloudQueriesUsed by viewModel.cloudQueriesUsed.collectAsState()
@@ -114,7 +114,7 @@ fun ChatbotScreen(
             "What does my Kundali say about marriage timing?",
             "Are there any wealth Yogas in my birth chart?",
             "How is my current Mahadasha period?",
-            "Any remedies for my Manglik or Sade Sati?"
+            "What suggestions do you have for my Manglik or Sade Sati?"
         )
     }
 
@@ -132,15 +132,6 @@ fun ChatbotScreen(
             cloudQueriesUsed = cloudQueriesUsed,
             maxCloudQueries = viewModel.maxFreeCloudQueries,
             statusMessage = authStatusMessage,
-            onSignInWithCredentialManager = {
-                viewModel.signInWithCredentialManager(context)
-            },
-            onSignInCustom = { name, email ->
-                viewModel.signInWithGoogle(name, email)
-            },
-            onSignOut = { viewModel.signOutGoogle() },
-            onUpgradeToPro = { viewModel.upgradeToProPlan() },
-            onDowngradeToFree = { viewModel.downgradeToFreePlan() },
             onDismiss = {
                 viewModel.clearAuthStatusMessage()
                 showAccountPlanDialog = false
@@ -151,102 +142,101 @@ fun ChatbotScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0A0A0C)),
+            .background(Color(0xFF09090B)), // Sleek ChatGPT dark canvas
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 760.dp)
-                .padding(16.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            // Header
+            // ChatGPT Style Top App Bar
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = GoldPrimary)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Astrology Life Forecast",
+                                text = "Vedic AI Astrologer",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = "AI",
-                                tint = GoldPrimary,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFF27272A))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "VEDANGA AI",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = GoldPrimary
+                                )
+                            }
                         }
                         Text(
-                            text = "Kundali Profile: ${activeChart?.name ?: "General Guidance"}",
-                            fontSize = 12.sp,
-                            color = GoldPrimary
+                            text = "Chart: ${activeChart?.name ?: "Seeker"} (${activeChart?.ascendant?.englishName ?: "Aries"} Lagna)",
+                            fontSize = 11.sp,
+                            color = Color(0xFFA1A1AA)
                         )
                     }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Google User Account Chip / Login Button
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF1E1E24))
-                            .border(1.dp, GoldPrimary.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
-                            .clickable { showAccountPlanDialog = true }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.AccountCircle,
-                                contentDescription = "Account",
-                                tint = if (userAccount?.isSignedIn == true) GoldPrimary else Color.Gray,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (userAccount?.isSignedIn == true) "Free Suite 🔓" else "Free Suite 🔓",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (userAccount?.plan == UserPlan.PRO) GoldPrimary else Color.White
-                            )
-                        }
+                    // New Chat / Clear Action
+                    IconButton(onClick = { viewModel.clearChat() }) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "New Chat",
+                            tint = Color(0xFFA1A1AA)
+                        )
                     }
 
                     IconButton(onClick = {
                         val shareText = if (messages.isNotEmpty()) {
                             messages.joinToString("\n\n") { "${it.first.uppercase()}: ${it.second}" }
                         } else {
-                            "Astrology Life Forecast for ${activeChart?.name ?: "Seeker"}"
+                            "Vedic AI Astrology Forecast for ${activeChart?.name ?: "Seeker"}"
                         }
                         val sendIntent = Intent().apply {
                             action = Intent.ACTION_SEND
                             putExtra(Intent.EXTRA_TEXT, shareText)
                             type = "text/plain"
                         }
-                        context.startActivity(Intent.createChooser(sendIntent, "Share Astrology Report"))
+                        context.startActivity(Intent.createChooser(sendIntent, "Share Astrology Conversation"))
                     }) {
-                        Icon(imageVector = Icons.Default.Share, contentDescription = "Share", tint = Color.White)
-                    }
-
-                    IconButton(onClick = { viewModel.clearChat() }) {
-                        Icon(imageVector = Icons.Default.Delete, contentDescription = "Clear", tint = Color(0xFFA1A1AA))
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Share",
+                            tint = Color.White
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // Primary Kundali Selector
+            // Profile Selectors Bar (Primary & Partner Dual Mode)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                // Primary Kundali Selector Row
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -264,13 +254,18 @@ fun ChatbotScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) GoldPrimary else Color(0xFF1F1F26))
+                                .background(if (isSelected) GoldPrimary else Color(0xFF18181B))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isSelected) GoldPrimary else Color(0xFF27272A),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
                                 .clickable { viewModel.setActiveProfile(prof) }
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = prof.name,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isSelected) Color.Black else Color.White
                             )
@@ -278,17 +273,17 @@ fun ChatbotScreen(
                     }
                 }
 
-                // Partner Kundali Selector
+                // Partner Kundali Dual Consultation Selector
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     item {
                         Text(
-                            text = "Partner Kundali 💑:",
+                            text = "Partner 💑:",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = GoldPrimary
+                            color = Color(0xFFF472B6)
                         )
                     }
                     item {
@@ -296,13 +291,12 @@ fun ChatbotScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isNone) Color(0xFF2B2B36) else Color(0xFF1F1F26))
-                                .border(width = if (isNone) 1.dp else 0.dp, color = GoldPrimary, shape = RoundedCornerShape(12.dp))
+                                .background(if (isNone) Color(0xFF27272A) else Color(0xFF18181B))
                                 .clickable { viewModel.setPartnerProfile(null) }
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = "None (Single)",
+                                text = "Single",
                                 fontSize = 11.sp,
                                 fontWeight = if (isNone) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isNone) GoldPrimary else Color.Gray
@@ -314,7 +308,12 @@ fun ChatbotScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) Color(0xFFEC4899) else Color(0xFF1F1F26))
+                                .background(if (isSelected) Color(0xFFEC4899) else Color(0xFF18181B))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isSelected) Color(0xFFF472B6) else Color(0xFF27272A),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
                                 .clickable { viewModel.setPartnerProfile(prof) }
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
@@ -335,35 +334,26 @@ fun ChatbotScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .background(Color(0xFF2C1320))
                             .border(1.dp, Color(0xFFF472B6), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "💑 Dual Kundali Mode Active:",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFF472B6)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "${activeProfile?.name} ❤️ ${partnerProfile?.name}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color.White
-                                )
-                            }
+                            Text(
+                                text = "💑 Dual Kundali Consultation Mode Active (${activeProfile?.name} & ${partnerProfile?.name})",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF472B6)
+                            )
                             IconButton(
                                 onClick = { viewModel.setPartnerProfile(null) },
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Remove Partner",
+                                    contentDescription = "Close Partner",
                                     tint = Color.LightGray
                                 )
                             }
@@ -374,329 +364,523 @@ fun ChatbotScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // AI Engine Mode Selector (Cloud vs On-Device CPU) with Color Indicator Dots
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF141418))
+            // Main Chat Stream / Empty State
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(modifier = Modifier.padding(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Cloud Mode Option (🟢 Green Dot)
-                        Box(
+                if (messages.isEmpty()) {
+                    item {
+                        Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (!useOfflineCpuMode) GoldPrimary else Color(0xFF1F1F26))
-                                .border(
-                                    width = if (!useOfflineCpuMode) 2.dp else 0.dp,
-                                    color = if (!useOfflineCpuMode) Color(0xFF22C55E) else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { viewModel.toggleOfflineCpuMode(false) }
-                                .padding(vertical = 10.dp, horizontal = 8.dp),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(top = 20.dp, bottom = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Canvas(modifier = Modifier.size(10.dp)) {
-                                    drawCircle(color = Color(0xFF22C55E)) // Green Indicator Dot
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
+                            // Centered Avatar Badge
+                            Box(
+                                modifier = Modifier
+                                    .size(80.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .border(2.dp, GoldPrimary, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Text(
-                                    text = "☁️ Gemini Cloud AI",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (!useOfflineCpuMode) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (!useOfflineCpuMode) Color.Black else Color.White
+                                    text = "Astro",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 22.sp,
+                                    color = Color(0xFFC026D3)
                                 )
                             }
-                        }
 
-                        // On-Device CPU Option (🔴 Red Dot)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (useOfflineCpuMode) GoldPrimary else Color(0xFF1F1F26))
-                                .border(
-                                    width = if (useOfflineCpuMode) 2.dp else 0.dp,
-                                    color = if (useOfflineCpuMode) Color(0xFFEF4444) else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { viewModel.toggleOfflineCpuMode(true) }
-                                .padding(vertical = 10.dp, horizontal = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Canvas(modifier = Modifier.size(10.dp)) {
-                                    drawCircle(color = Color(0xFFEF4444)) // Red Indicator Dot
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "⚡ Gemma 4 On-Device",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (useOfflineCpuMode) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (useOfflineCpuMode) Color.Black else Color.White
-                                )
-                            }
-                        }
-                    }
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                    // Prominent Active Mode Indicator Banner
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (!useOfflineCpuMode) Color(0xFF16231A) else Color(0xFF2A1719)
+                            Text(
+                                text = "Vedic AI Astrologer\nAI Astrology & Horoscope",
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 27.sp
                             )
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Canvas(modifier = Modifier.size(12.dp)) {
-                                    drawCircle(color = if (!useOfflineCpuMode) Color(0xFF22C55E) else Color(0xFFEF4444))
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = if (!useOfflineCpuMode) "🟢 Gemini Cloud AI Active" else "🔴 Gemma 4 On-Device AI Active",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (!useOfflineCpuMode) Color(0xFF4ADE80) else Color(0xFFF87171)
-                                    )
-                                    Text(
-                                        text = if (!useOfflineCpuMode) {
-                                            if (userAccount?.plan == UserPlan.PRO) "Pro Plan • Unlimited Cloud AI Queries"
-                                            else "Free Plan • $cloudQueriesUsed/${viewModel.maxFreeCloudQueries} Daily Cloud Queries Used"
-                                        } else "100% Offline • Gemma 4 Lightweight (4-bit CPU/NPU SLM)",
-                                        fontSize = 11.sp,
-                                        color = Color(0xFFA1A1AA)
-                                    )
-                                }
-                            }
 
-                            if (!useOfflineCpuMode && userAccount?.plan == UserPlan.FREE) {
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "By vedic-ai.com",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFFA1A1AA)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(GoldPrimary)
-                                        .clickable { showAccountPlanDialog = true }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF27272A))
+                                        .padding(4.dp)
                                 ) {
-                                    Text(
-                                        text = "Upgrade Pro",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.Black
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = "Web",
+                                        tint = GoldPrimary,
+                                        modifier = Modifier.size(12.dp)
                                     )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text(
+                                text = "POWERFUL Vedic AI Astrologer. 🌼 Deep Sidereal Jyotish calculations & personalized horoscope consultation.",
+                                fontSize = 13.sp,
+                                color = Color(0xFFD4D4D8),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                lineHeight = 18.sp
+                            )
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Text(
+                                text = "Active Birth Chart: ${activeChart?.name ?: "Seeker"} (${activeChart?.ascendant?.englishName ?: "Aries"} Lagna • ${activeChart?.moonRashi?.englishName ?: "Taurus"} Rashi)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = GoldPrimary,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            // Prompt Cards Grid (ChatGPT Custom GPT Starter Cards)
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                quickQuestions.chunked(2).forEach { rowQuestions ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        rowQuestions.forEach { q ->
+                                            Card(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clickable { viewModel.sendChatMessage(q) },
+                                                shape = RoundedCornerShape(16.dp),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = Color(0xFF18181B)
+                                                ),
+                                                border = androidx.compose.foundation.BorderStroke(
+                                                    1.dp,
+                                                    Color(0xFF27272A)
+                                                )
+                                            ) {
+                                                Column(modifier = Modifier.padding(14.dp)) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.AutoAwesome,
+                                                        contentDescription = null,
+                                                        tint = GoldPrimary,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.height(8.dp))
+                                                    Text(
+                                                        text = q,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = Color(0xFFE4E4E7),
+                                                        lineHeight = 16.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (rowQuestions.size == 1) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+                items(messages) { msg ->
+                    val isUser = msg.first == "user"
+                    if (isUser) {
+                        // User Bubble (Right Aligned)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.82f)
+                                    .clip(
+                                        RoundedCornerShape(
+                                            topStart = 18.dp,
+                                            topEnd = 18.dp,
+                                            bottomStart = 18.dp,
+                                            bottomEnd = 4.dp
+                                        )
+                                    )
+                                    .background(Color(0xFF27272A))
+                                    .padding(14.dp)
+                            ) {
+                                Text(
+                                    text = msg.second,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color.White,
+                                    lineHeight = 20.sp
+                                )
+                            }
+                        }
+                    } else {
+                        // Assistant Message (Full Width with Top Avatar Header & Bottom Toolbar)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // Assistant Avatar Header
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White)
+                                        .border(1.dp, GoldPrimary, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Astro",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 8.sp,
+                                        color = Color(0xFFC026D3)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Vedic AI Astrologer",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(GoldPrimary.copy(alpha = 0.2f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "Vedanga AI",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldPrimary
+                                    )
+                                }
+                            }
 
-        // Chat Message Stream
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (messages.isEmpty()) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF141418))
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "Namaste! 🙏 I am your AI Vedic Astrologer.",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = GoldPrimary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "I am reading the planetary configurations for ${activeChart?.name ?: "you"}: ${activeChart?.ascendant?.englishName ?: ""} Lagna, ${activeChart?.moonRashi?.englishName ?: ""} Moon Rashi, and ${activeChart?.currentMahadasha?.planet?.nameSa ?: ""} Dasha.",
-                                fontSize = 13.sp,
-                                color = Color(0xFFA1A1AA),
-                                lineHeight = 18.sp
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
+                            // Content Box
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(GoldPrimary.copy(alpha = 0.15f))
-                                    .clickable { viewModel.sendChatMessage("Give me my detailed timeline forecast (2026–2031)") }
-                                    .padding(12.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFF141418))
+                                    .border(1.dp, Color(0xFF27272A), RoundedCornerShape(16.dp))
+                                    .padding(16.dp)
+                            ) {
+                                FormattedAstrologyMessage(text = msg.second)
+                            }
+
+                            // Bottom Toolbar Actions (Copy & Share)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp, start = 4.dp, end = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "✨ Tap here for your Detailed Multi-Year Timeline Forecast (2026–2031)",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = GoldPrimary
+                                    text = "Precision Sidereal Calculation",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF71717A)
                                 )
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    // Copy Action Button
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF18181B))
+                                            .border(1.dp, Color(0xFF27272A), RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                clipboardManager.setText(AnnotatedString(msg.second))
+                                                Toast.makeText(context, "Consultation answer copied to clipboard!", Toast.LENGTH_SHORT).show()
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.ContentCopy,
+                                                contentDescription = "Copy",
+                                                tint = Color.LightGray,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Copy", fontSize = 11.sp, color = Color.LightGray)
+                                        }
+                                    }
+
+                                    // Share Action Button
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(0xFF18181B))
+                                            .border(1.dp, Color(0xFF27272A), RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                val sendIntent = Intent().apply {
+                                                    action = Intent.ACTION_SEND
+                                                    putExtra(Intent.EXTRA_TEXT, msg.second)
+                                                    type = "text/plain"
+                                                }
+                                                context.startActivity(Intent.createChooser(sendIntent, "Share Astrology Consultation"))
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Share,
+                                                contentDescription = "Share",
+                                                tint = GoldPrimary,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Share", fontSize = 11.sp, color = GoldPrimary)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            items(messages) { msg ->
-                val isUser = msg.first == "user"
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(if (isUser) 0.8f else 1.0f)
-                            .clip(
-                                RoundedCornerShape(
-                                    topStart = 16.dp,
-                                    topEnd = 16.dp,
-                                    bottomStart = if (isUser) 16.dp else 4.dp,
-                                    bottomEnd = if (isUser) 4.dp else 16.dp
-                                )
+                if (isLoading) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF141418))
+                                .padding(14.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = GoldPrimary,
+                                strokeWidth = 2.dp
                             )
-                            .background(
-                                if (isUser) GoldPrimary else Color(0xFF141418)
-                            )
-                            .padding(14.dp)
-                    ) {
-                        if (isUser) {
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = msg.second,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.Black,
-                                lineHeight = 19.sp
+                                text = "Vedic AI is analyzing planetary transits, dasha periods & house lords...",
+                                fontSize = 12.sp,
+                                color = Color(0xFFA1A1AA)
                             )
-                        } else {
-                            FormattedAstrologyMessage(text = msg.second)
                         }
                     }
                 }
             }
 
-            if (isLoading) {
-                item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = GoldPrimary,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Calculating planetary transits & timeline alignment...", fontSize = 12.sp, color = Color(0xFFA1A1AA))
-                    }
-                }
-            }
-        }
+            Spacer(modifier = Modifier.height(8.dp))
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Quick Suggestion Chips
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 8.dp)
-        ) {
-            items(quickQuestions) { q ->
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF1F1F26))
-                        .clickable { viewModel.sendChatMessage(q) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(text = q, fontSize = 12.sp, color = GoldPrimary)
-                }
-            }
-        }
-
-        // Input Field
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = inputText,
-                onValueChange = { inputText = it },
-                placeholder = { Text("Ask about life events, career, marriage...", fontSize = 13.sp, color = Color(0xFF71717A)) },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF141418),
-                    unfocusedContainerColor = Color(0xFF141418),
-                    focusedBorderColor = GoldPrimary,
-                    unfocusedBorderColor = Color(0xFF27272A),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
-                ),
-                singleLine = true
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            IconButton(
-                onClick = {
-                    if (inputText.isNotBlank()) {
-                        viewModel.sendChatMessage(inputText)
-                        inputText = ""
-                    }
-                },
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(GoldPrimary, CircleShape)
+            // Quick Prompt Chips Bar
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 6.dp)
             ) {
-                Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.Black)
+                items(quickQuestions) { q ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF18181B))
+                            .border(1.dp, Color(0xFF27272A), RoundedCornerShape(16.dp))
+                            .clickable { viewModel.sendChatMessage(q) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(text = q, fontSize = 11.sp, color = GoldPrimary)
+                    }
+                }
+            }
+
+            // Input Bar (ChatGPT Style Pill Bar)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(Color(0xFF18181B))
+                    .border(1.dp, Color(0xFF3F3F46), CircleShape)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left Plus (+) Button
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF27272A))
+                            .clickable {
+                                if (inputText.isEmpty()) {
+                                    inputText = "Analyze my Kundali for "
+                                } else {
+                                    inputText = ""
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    OutlinedTextField(
+                        value = inputText,
+                        onValueChange = { inputText = it },
+                        placeholder = {
+                            Text(
+                                text = "Ask Vedic AI Astrologer...",
+                                fontSize = 14.sp,
+                                color = Color(0xFFA1A1AA)
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = CircleShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        ),
+                        singleLine = true
+                    )
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    // Voice Mic Button
+                    IconButton(
+                        onClick = {
+                            if (inputText.isBlank()) {
+                                inputText = "When will I get my next career promotion?"
+                            }
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = "Voice Input",
+                            tint = Color(0xFFD4D4D8),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    // Audio Wave / Send Button (ChatGPT Blue / Gold Pill)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(if (inputText.isNotBlank()) GoldPrimary else Color(0xFF3B82F6))
+                            .clickable {
+                                if (inputText.isNotBlank()) {
+                                    viewModel.sendChatMessage(inputText)
+                                    inputText = ""
+                                } else {
+                                    viewModel.sendChatMessage("Give me a detailed Jyotish & Dasha analysis for my chart")
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (inputText.isNotBlank()) Icons.AutoMirrored.Filled.Send else Icons.Default.GraphicEq,
+                            contentDescription = "Send",
+                            tint = if (inputText.isNotBlank()) Color.Black else Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
         }
     }
-}
 }
 
 @Composable
 fun FormattedAstrologyMessage(text: String) {
     val lines = text.split("\n")
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         lines.forEach { line ->
             val trimmed = line.trim()
+            val isHeading = trimmed.startsWith("🪐") ||
+                    trimmed.startsWith("📅") ||
+                    trimmed.startsWith("💡") ||
+                    trimmed.startsWith("✨") ||
+                    trimmed.startsWith("🤝") ||
+                    trimmed.startsWith("🎓") ||
+                    trimmed.startsWith("✈️") ||
+                    trimmed.startsWith("🏡") ||
+                    trimmed.startsWith("💎") ||
+                    trimmed.startsWith("🛡️") ||
+                    trimmed.startsWith("💑") ||
+                    trimmed.startsWith("🏠") ||
+                    trimmed.startsWith("⏳") ||
+                    trimmed.startsWith("🧮") ||
+                    trimmed.startsWith("📊") ||
+                    trimmed.startsWith("💖") ||
+                    trimmed.startsWith("🔢") ||
+                    trimmed.startsWith("###") ||
+                    trimmed.startsWith("##") ||
+                    trimmed.startsWith("#") ||
+                    (trimmed.length > 3 && trimmed.substring(0, 3).matches(Regex("""\d\.\s""")))
+
             when {
                 trimmed.isBlank() -> {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                 }
-                trimmed.startsWith("📅") -> {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = buildAstrologyAnnotatedString(trimmed),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        lineHeight = 22.sp
-                    )
+                isHeading -> {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF1E1E26))
+                            .border(1.dp, GoldPrimary.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = buildAstrologyAnnotatedString(trimmed.removePrefix("#").removePrefix("#").removePrefix("#").trim()),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            lineHeight = 20.sp
+                        )
+                    }
                 }
                 trimmed.startsWith("Theme:") || trimmed.startsWith("**Theme**:") -> {
                     Text(
                         text = buildAstrologyAnnotatedString(trimmed),
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = GoldLight,
                         lineHeight = 18.sp
@@ -721,21 +905,21 @@ fun FormattedAstrologyMessage(text: String) {
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = buildAstrologyAnnotatedString(quoteText),
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                         }
                     }
                 }
-                trimmed.startsWith("•") || trimmed.startsWith("-") -> {
+                trimmed.startsWith("•") || trimmed.startsWith("-") || trimmed.startsWith("*") -> {
                     Row(
                         modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Text("• ", color = GoldPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
-                            text = buildAstrologyAnnotatedString(trimmed.removePrefix("•").removePrefix("-").trim()),
+                            text = buildAstrologyAnnotatedString(trimmed.removePrefix("•").removePrefix("-").removePrefix("*").trim()),
                             fontSize = 13.sp,
                             color = Color(0xFFF4F4F5),
                             lineHeight = 19.sp
@@ -777,21 +961,17 @@ private fun buildAstrologyAnnotatedString(text: String): AnnotatedString {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GoogleAccountPlanDialog(
-    userAccount: GoogleAccountUser?,
-    cloudQueriesUsed: Int,
-    maxCloudQueries: Int,
-    statusMessage: String?,
-    onSignInWithCredentialManager: () -> Unit,
-    onSignInCustom: (String, String) -> Unit,
-    onSignOut: () -> Unit,
-    onUpgradeToPro: () -> Unit,
-    onDowngradeToFree: () -> Unit,
+    userAccount: GoogleAccountUser? = null,
+    cloudQueriesUsed: Int = 0,
+    maxCloudQueries: Int = 100,
+    statusMessage: String? = null,
+    onSignInWithCredentialManager: () -> Unit = {},
+    onSignInCustom: (String, String) -> Unit = { _, _ -> },
+    onSignOut: () -> Unit = {},
+    onUpgradeToPro: () -> Unit = {},
+    onDowngradeToFree: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
-    var showCustomAccountInput by remember { mutableStateOf(false) }
-    var customName by remember { mutableStateOf(userAccount?.name ?: "Astro Seeker") }
-    var customEmail by remember { mutableStateOf(userAccount?.email ?: "seeker@gmail.com") }
-
     BasicAlertDialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
@@ -818,7 +998,7 @@ fun GoogleAccountPlanDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Google AI Account & Plans",
+                            text = "Google AI Access & Features",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -845,171 +1025,6 @@ fun GoogleAccountPlanDialog(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Account Card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1F1F26))
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        if (userAccount?.isSignedIn == true) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .background(GoldPrimary, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = userAccount.name.take(1).uppercase(),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 20.sp,
-                                            color = Color.Black
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = userAccount.name,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 14.sp,
-                                                color = Color.White
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Icon(
-                                                imageVector = Icons.Default.CheckCircle,
-                                                contentDescription = "Verified",
-                                                tint = Color(0xFF22C55E),
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                        Text(
-                                            text = userAccount.email,
-                                            fontSize = 12.sp,
-                                            color = Color(0xFFA1A1AA)
-                                        )
-                                        Text(
-                                            text = "Gemini Cloud AI Auth Verified",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = GoldPrimary
-                                        )
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF2A2A34))
-                                        .clickable { onSignOut() }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text("Sign Out", fontSize = 11.sp, color = Color.LightGray)
-                                }
-                            }
-                        } else {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = "Sign in with Google to enable Gemini Cloud AI consultation & sync history across devices.",
-                                    fontSize = 12.sp,
-                                    color = Color.LightGray
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                // Google Credential Manager One-Tap Sign In Button
-                                Button(
-                                    onClick = onSignInWithCredentialManager,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color.White,
-                                        contentColor = Color.Black
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.AccountCircle,
-                                            contentDescription = "Google Sign In",
-                                            tint = Color(0xFF4285F4),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Sign in with Google",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = if (showCustomAccountInput) "▲ Hide Manual Login" else "▼ Custom Google Account Sign-In (Demo/Test)",
-                                    fontSize = 11.sp,
-                                    color = GoldPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier
-                                        .clickable { showCustomAccountInput = !showCustomAccountInput }
-                                        .padding(vertical = 4.dp)
-                                )
-
-                                if (showCustomAccountInput) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedTextField(
-                                        value = customName,
-                                        onValueChange = { customName = it },
-                                        label = { Text("Account Name", fontSize = 11.sp) },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedTextColor = Color.White,
-                                            unfocusedTextColor = Color.White,
-                                            focusedBorderColor = GoldPrimary,
-                                            unfocusedBorderColor = Color.Gray
-                                        )
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    OutlinedTextField(
-                                        value = customEmail,
-                                        onValueChange = { customEmail = it },
-                                        label = { Text("Google Email", fontSize = 11.sp) },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedTextColor = Color.White,
-                                            unfocusedTextColor = Color.White,
-                                            focusedBorderColor = GoldPrimary,
-                                            unfocusedBorderColor = Color.Gray
-                                        )
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Button(
-                                        onClick = {
-                                            onSignInCustom(customName, customEmail)
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = Color.Black),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text("Confirm Account Sign In", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -1059,8 +1074,8 @@ fun GoogleAccountPlanDialog(
                             Text("$0 / Forever", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = GoldLight)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("• 🟢 Gemini Cloud Chat: Unlimited Access ($cloudQueriesUsed queries answered)", fontSize = 12.sp, color = Color.White)
-                        Text("• 🔴 Gemma 4 On-Device Tool Engine: 100% Unlimited Local & Offline Calculation", fontSize = 12.sp, color = Color.White)
+                        Text("• 🟢 Gemini Cloud Chat: AI Astrologer Consultation ($cloudQueriesUsed queries answered)", fontSize = 12.sp, color = Color.White)
+                        Text("• 🌟 Precision Engine: High-Precision Vedic Calculations & Predictions", fontSize = 12.sp, color = Color.White)
                         Text("• 🔓 Open Source: All Features Unlocked Without Paywalls or Subscription Limits", fontSize = 12.sp, color = Color.White)
                     }
                 }

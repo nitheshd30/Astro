@@ -282,7 +282,7 @@ fun MatchingScreen(
                 val (manglikStatusText, manglikColor) = when {
                     manglikA && manglikB -> Pair("Both partners are Manglik — Dosha gets cancelled! Perfect compatibility.", Color(0xFF10B981))
                     !manglikA && !manglikB -> Pair("Neither partner is Manglik — No Mangal Dosha conflict.", Color(0xFF10B981))
-                    else -> Pair("One partner is Manglik while the other is non-Manglik. Specific Vedic remedies recommended.", Color(0xFFFFD700))
+                    else -> Pair("One partner is Manglik while the other is non-Manglik. Astrological guidance & suggestions recommended.", Color(0xFFFFD700))
                 }
 
                 Card(

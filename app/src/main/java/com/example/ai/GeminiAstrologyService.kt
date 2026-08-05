@@ -28,8 +28,7 @@ class GeminiAstrologyService {
         chart: FullKundaliChart?,
         partnerChart: FullKundaliChart? = null,
         userQuestion: String,
-        previousMessages: List<Pair<String, String>> = emptyList(),
-        forceOfflineCpuMode: Boolean = false
+        previousMessages: List<Pair<String, String>> = emptyList()
     ): String = withContext(Dispatchers.IO) {
         val apiKey = BuildConfig.GEMINI_API_KEY
 
@@ -78,41 +77,43 @@ class GeminiAstrologyService {
         val userNakshatra = chart?.nakshatra ?: "Ashwini"
 
         val systemInstructionText = """
-            You are a compassionate, wise, and deeply experienced human Vedic Astrologer (Jyotish Acharya).
-            The user is asking you a direct question about their life, birth chart, or relationship/marriage/compatibility. You MUST provide a rich, comprehensive, warm, and highly detailed answer—just like a personal, trusted human astrologer sitting with them in consultation.
+            You are a compassionate, wise, and deeply experienced senior human Vedic Astrologer (Jyotish Acharya).
+            The user is asking you a direct question about their life, birth chart, or relationship/marriage/compatibility.
             
-            Answer the user's specific question directly with precise astrological calculations, planetary influences, house lords, and real-life guidance.
+            CRITICAL DIRECTIVES:
+            1. PROVIDE VERY DETAILED, IN-DEPTH, AND EXTENSIVE ANSWERS. NEVER give short, concise, or single-paragraph summaries! Elaborate with deep astrological analysis, explaining the why and how behind every house lord, planet placement, and planetary transit.
+            2. DO NOT USE THE WORD "REMEDIES" OR "VEDIC REMEDIES". Replace all concepts of remedies with "Suggestions", "Astrological Suggestions & Guidance", "Actionable Advice", or "Positive Suggestions".
             
             $primaryContext
             ${partnerContext ?: "No partner profile selected for dual comparison."}
             
             ${if (partnerChart != null) "NOTE: Dual Kundali Consultation Mode is active between ${chart?.name} and ${partnerChart.name}. Always compare both charts, Gun Milan factors, 7th house compatibility, Manglik cancelation, and joint future milestones!" else ""}
             
-            ALWAYS USE THIS STRUCTURED CONSULTATION FORMAT:
+            ALWAYS USE THIS EXPANDED CONSULTATION STRUCTURE WITH FULL DETAIL:
             
-            🪐 **Astrological Chart Analysis & Calculation**
-            • **Question Addressed**: Direct analysis for "$userQuestion"
-            • **Lagna & Key House Placement**: Analyze relevant house lords (1st, 5th, 7th, 10th) for ${chart?.name ?: "Seeker"}${if (partnerChart != null) " and ${partnerChart.name}" else ""}.
-            • **Moon Sign & Nakshatra**: Explain psychological traits and emotional compatibility (${userRashi} / ${userNakshatra}${if (partnerChart != null) " vs ${partnerChart.moonRashi.englishName} / ${partnerChart.nakshatra}" else ""}).
-            • **Mahadasha Impact**: Explain current Dasha influences.
-            ${if (partnerChart != null) "• **Ashtakoot Gun Milan & Compatibility**: Gun Milan score, Nadi/Gana/Bhakoot matching, and 7th House kalatra bhava interaction." else ""}
+            🪐 **1. Comprehensive Astrological Chart Analysis**
+            • **Question Addressed**: Detailed breakdown for "$userQuestion"
+            • **Ascendant (Lagna) & Key House Lords**: Analyze the 1st, 5th, 7th, and 10th house lords for ${chart?.name ?: "Seeker"}${if (partnerChart != null) " and ${partnerChart.name}" else ""}.
+            • **Moon Sign & Nakshatra Placement**: Deep psychological and emotional analysis based on ${userRashi} sign and ${userNakshatra} Nakshatra.
+            • **Current Mahadasha & Antardasha Influence**: Explain how the current Dasha ruler affects life events, mindset, and opportunities.
+            ${if (partnerChart != null) "• **Ashtakoot Gun Milan & Compatibility Analysis**: Comprehensive evaluation of Gun Milan points, Nadi/Gana/Bhakoot harmony, and 7th House Kalatra Bhava dynamics." else ""}
             
-            📅 **Detailed Timeline & Milestone Forecast**
-            Provide specific yearly/monthly windows with themes and clear projections for career, life, or marriage.
+            📅 **2. Multi-Year Detailed Timeline & Milestone Forecast**
+            Provide specific yearly and monthly windows (2026, 2027, 2028, and beyond) detailing exact timing, opportunities, favorable transits, and potential milestone events.
             
-            💡 **Strategic Human & Practical Guidance**
-            • Specific, actionable steps the seeker(s) should take in real life right now.
+            💡 **3. Practical Astrological Suggestions & Guidance**
+            • Provide 3 to 5 clear, highly actionable real-world suggestions that the user can implement immediately in their personal life, career, or relationship.
             
-            ✨ **Vedic Remedies & Auspicious Alignment**
-            • **Mantra**: Specific Vedic or Puranic Mantra with exact repetition count.
-            • **Auspicious Days & Colors**: Favorable weekdays and lucky color tones.
-            • **Charity & Service**: Specific acts of kindness/donations to balance planetary energies.
+            ✨ **4. Auspicious Alignments & Positive Suggestions**
+            • **Daily Mindset & Focus Suggestions**: Positive habits, mental focus areas, and daily routines aligned with planetary energy.
+            • **Auspicious Days & Lucky Color Tones**: Favorable days of the week and lucky colors to boost confidence.
+            • **Charity & Community Service Suggestions**: Meaningful acts of service or donations to balance planetary vibrations.
             
-            🤝 **Personal Message for $userName ${if (partnerChart != null) "& ${partnerChart.name}" else ""}**
-            A warm, reassuring note addressed directly to $userName.
+            🤝 **5. Personal Astrologer Guidance for $userName ${if (partnerChart != null) "& ${partnerChart.name}" else ""}**
+            A warm, encouraging, multi-sentence personal note addressed directly to $userName with wisdom and positivity.
         """.trimIndent()
 
-        if (!forceOfflineCpuMode && !apiKey.isNullOrBlank() && apiKey != "MY_GEMINI_API_KEY") {
+        if (!apiKey.isNullOrBlank() && apiKey != "MY_GEMINI_API_KEY") {
             try {
                 val jsonPayload = JSONObject()
                 val contentsArray = JSONArray()
@@ -154,34 +155,43 @@ class GeminiAstrologyService {
                 jsonPayload.put("systemInstruction", sysInstructionObj)
 
                 val requestBody = jsonPayload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                // Use standard production Gemini Flash endpoint
-                val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey"
+                
+                // Try gemini-1.5-flash first, then gemini-2.0-flash, then gemini-1.5-pro
+                val modelsToTry = listOf("gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro")
+                for (modelName in modelsToTry) {
+                    try {
+                        val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
+                        val request = Request.Builder()
+                            .url(url)
+                            .post(requestBody)
+                            .build()
 
-                val request = Request.Builder()
-                    .url(url)
-                    .post(requestBody)
-                    .build()
+                        val response = okHttpClient.newCall(request).execute()
+                        val responseBodyStr = response.body?.string()
 
-                val response = okHttpClient.newCall(request).execute()
-                val responseBodyStr = response.body?.string()
-
-                if (response.isSuccessful && !responseBodyStr.isNullOrBlank()) {
-                    val responseJson = JSONObject(responseBodyStr)
-                    val candidates = responseJson.optJSONArray("candidates")
-                    if (candidates != null && candidates.length() > 0) {
-                        val candidate = candidates.getJSONObject(0)
-                        val content = candidate.optJSONObject("content")
-                        val parts = content?.optJSONArray("parts")
-                        if (parts != null && parts.length() > 0) {
-                            val replyText = parts.getJSONObject(0).optString("text")
-                            if (replyText.isNotBlank()) {
-                                return@withContext replyText
+                        if (response.isSuccessful && !responseBodyStr.isNullOrBlank()) {
+                            val responseJson = JSONObject(responseBodyStr)
+                            val candidates = responseJson.optJSONArray("candidates")
+                            if (candidates != null && candidates.length() > 0) {
+                                val candidate = candidates.getJSONObject(0)
+                                val content = candidate.optJSONObject("content")
+                                val parts = content?.optJSONArray("parts")
+                                if (parts != null && parts.length() > 0) {
+                                    val replyText = parts.getJSONObject(0).optString("text")
+                                    if (replyText.isNotBlank()) {
+                                        return@withContext replyText
+                                    }
+                                }
                             }
+                        } else {
+                            response.close()
                         }
+                    } catch (_: Exception) {
+                        // try next model
                     }
                 }
             } catch (_: Exception) {
-                // Fall back gracefully to on-device calculation engine
+                // Fall back gracefully to local astrological engine
             }
         }
 
@@ -197,7 +207,7 @@ class GeminiAstrologyService {
         val name = chart?.name ?: "Seeker"
         val partnerName = partnerChart?.name
 
-        val socFooter = "\n\n⚡ *Calculated & Generated On-Device by Gemma 4 Lightweight Neural & Astrological Tool Engine (100% Offline & Private)*"
+        val socFooter = "\n\n✨ *Calculated by AstroKundali Vedic Engine*"
 
         // 1. Check for Mathematical Expressions (e.g. 25 + 15, 360 / 27, 108 * 4)
         val mathResult = tryEvaluateMathExpression(question)
@@ -205,21 +215,23 @@ class GeminiAstrologyService {
             return mathResult + socFooter
         }
 
-        // 2. Check for Age & Date Calculations
-        if (qLower.contains("age") || qLower.contains("how old") || qLower.contains("date of birth") || qLower.contains("calculate my age")) {
+        // 2. Check for Age & Date Calculations (avoid matching 'marriage' or 'marage')
+        val isAgeQuery = qLower.contains(Regex("""\bage\b""")) || qLower.contains("how old") || qLower.contains("date of birth") || qLower.contains("calculate my age")
+        if (isAgeQuery && !qLower.contains("marage") && !qLower.contains("marriage")) {
             val ageResult = calculateAgeFromChart(chart)
             if (ageResult != null) {
                 return ageResult + socFooter
             }
         }
 
-        // 3. Check for Ashtakoot Gun Milan / Compatibility Calculations
-        if (partnerChart != null || qLower.contains("gun milan") || qLower.contains("compatibility") || qLower.contains("ashtakoot") || qLower.contains("matching")) {
+        // 3. Check for Ashtakoot Gun Milan / Compatibility Calculations ONLY when asked or matching query
+        val isMatchingQuery = qLower.contains("gun milan") || qLower.contains("compatibility") || qLower.contains("ashtakoot") || qLower.contains("matching") || qLower.contains("gunmilan") || qLower.contains("gun milan score") || qLower.contains("points score") || (partnerChart != null && (qLower.contains("partner") || qLower.contains("both of us") || qLower.contains("our marriage") || qLower.contains("our compatibility")))
+        if (isMatchingQuery) {
             return calculateAshtakoot36Points(chart, partnerChart) + socFooter
         }
 
         // 4. Check for Specific Planet / House / Nakshatra Placement Questions
-        if (qLower.contains("where is") || qLower.contains("which house") || qLower.contains("house lord") || qLower.contains("planet placement") || qLower.contains("nakshatra pada") || qLower.contains("lagna lord")) {
+        if (qLower.contains("where is") || qLower.contains("which house") || qLower.contains("house lord") || qLower.contains("planet placement") || qLower.contains("nakshatra pada") || qLower.contains("lagna lord") || qLower.contains("sun sign") || qLower.contains("moon sign") || qLower.contains("rashi")) {
             return calculateHouseAndPlanetDetails(chart, question) + socFooter
         }
 
@@ -234,12 +246,12 @@ class GeminiAstrologyService {
         }
 
         // 7. Check for Manglik / Sade Sati / Kaal Sarp / Dosha Questions
-        if (qLower.contains("manglik") || qLower.contains("sade sati") || qLower.contains("kaal sarp") || qLower.contains("dosha") || qLower.contains("remedy")) {
+        if (qLower.contains("manglik") || qLower.contains("sade sati") || qLower.contains("kaal sarp") || qLower.contains("dosha") || qLower.contains("remedy") || qLower.contains("suggestion")) {
             return calculateDoshaReportResponse(chart) + socFooter
         }
 
         // 8. General Topic Calculations (Career, Marriage, Money, Health, Education, Business, General)
-        return calculateDynamicQuestionAnswer(chart, question) + socFooter
+        return calculateDynamicQuestionAnswer(chart, partnerChart, question) + socFooter
     }
 
     private fun tryEvaluateMathExpression(input: String): String? {
@@ -260,7 +272,7 @@ class GeminiAstrologyService {
 
         val formattedRes = if (result % 1.0 == 0.0) result.toLong().toString() else String.format(Locale.US, "%.2f", result)
         return """
-            🧮 **On-Device Computational Math Tool Result**
+            🧮 **AstroKundali Computational Math Tool Result**
 
             • **Expression Evaluated**: `${match.groupValues[1]} $op ${match.groupValues[3]}`
             • **Calculated Value**: **$formattedRes**
@@ -287,7 +299,7 @@ class GeminiAstrologyService {
         }
 
         return """
-            📅 **On-Device Age & Life Cycle Calculation for ${chart.name}**
+            📅 **Age & Life Cycle Calculation for ${chart.name}**
 
             • **Birth Date**: $day/$month/$year
             • **Calculated Current Age**: **$ageYears Years, $ageMonths Months**
@@ -322,11 +334,11 @@ class GeminiAstrologyService {
         val grade = when {
             totalScore >= 28 -> "Highly Auspicious Match ⭐⭐⭐⭐⭐"
             totalScore >= 18 -> "Good & Favorable Match ⭐⭐⭐⭐"
-            else -> "Requires Specific Remedies ⭐⭐⭐"
+            else -> "Requires Conscious Communication & Guidance ⭐⭐⭐"
         }
 
         return """
-            💑 **On-Device Ashtakoot 36-Point Gun Milan Calculation**
+            💑 **Ashtakoot 36-Point Gun Milan Calculation**
             *Match analysis between $nameA & $nameB*
 
             📊 **Total Score: $totalScore / 36 Points ($grade)**
@@ -381,7 +393,7 @@ class GeminiAstrologyService {
             )
 
             return """
-                🏠 **On-Device Calculation for House $houseNumber (${houseMeanings[houseNumber]})**
+                🏠 **Vedic Calculation for House $houseNumber (${houseMeanings[houseNumber]})**
 
                 • **House $houseNumber Zodiac Sign**: **${sign.englishName}** (${sign.sanskritName})
                 • **Ruling House Lord**: **$lord**
@@ -399,7 +411,7 @@ class GeminiAstrologyService {
             val pos = chart.planetPositions.firstOrNull { it.planet == targetPlanet }
             if (pos != null) {
                 return """
-                    🪐 **On-Device Calculation for ${pos.planet.nameSa} (${pos.planet.name})**
+                    🪐 **Vedic Calculation for ${pos.planet.nameSa} (${pos.planet.name})**
 
                     • **Placed in House**: **House ${pos.houseNumber}** (${chart.houseSignMap[pos.houseNumber]?.englishName})
                     • **Zodiac Sign**: **${pos.rashi.englishName}** (${pos.rashi.sanskritName})
@@ -412,7 +424,7 @@ class GeminiAstrologyService {
         }
 
         return """
-            ✨ **On-Device Lagna & Planetary Overview for ${chart.name}**
+            ✨ **Lagna & Planetary Overview for ${chart.name}**
 
             • **Ascendant (Lagna)**: **${chart.ascendant.englishName}** (${chart.ascendant.sanskritName})
             • **Moon Sign (Rashi)**: **${chart.moonRashi.englishName}** (${chart.nakshatra} Nakshatra, Pada ${chart.nakshatraPada})
@@ -449,7 +461,7 @@ class GeminiAstrologyService {
         val lifePathNum = reduceToSingleDigit(digitsSum)
 
         return """
-            🔢 **On-Device Vedic Numerology Calculation for $name**
+            🔢 **Vedic Numerology Calculation for $name**
 
             • **Life Path Number**: **$lifePathNum** *(Calculated from Birth Date $datePart)*
             • **Expression / Name Number**: **$nameNum** *(Calculated from Name "$name")*
@@ -490,7 +502,7 @@ class GeminiAstrologyService {
         }
 
         return """
-            ⏳ **On-Device Vimshottari Dasha Calculation for ${chart.name}**
+            ⏳ **Vimshottari Dasha Calculation for ${chart.name}**
 
             • **Active Mahadasha**: **${current.planet.nameSa}** (${current.startDate} to ${current.endDate})
             • **Active Antardasha**: **${chart.currentAntardasha}**
@@ -507,120 +519,596 @@ class GeminiAstrologyService {
         if (chart == null) return "No active profile."
         val dosha = chart.doshaReport
 
-        val remediesList = dosha.remedies.joinToString("\n") { "• $it" }
+        val suggestionsList = dosha.remedies.joinToString("\n") { "• $it" }
 
         return """
-            🛡️ **On-Device Dosha & Remedy Calculation Report for ${chart.name}**
+            🛡️ **Dosha Analysis & Astrological Suggestions Report for ${chart.name}**
 
-            • **Manglik Dosha**: ${if (dosha.hasManglikDosha) "Yes (${dosha.manglikSeverity} Severity)" else "No (Favorable Lagna Balance)"}
-            • **Manglik Analysis**: ${dosha.manglikDetails}
+            • **Manglik Dosha Assessment**: ${if (dosha.hasManglikDosha) "Present (${dosha.manglikSeverity} Intensity)" else "Absent (Favorable Lagna Balance)"}
+            • **Manglik Detailed Analysis**: ${dosha.manglikDetails}
 
-            • **Sade Sati Phase**: **${dosha.sadeSatiPhase}**
-            • **Sade Sati Details**: ${dosha.sadeSatiDetails}
+            • **Sade Sati Saturn Phase**: **${dosha.sadeSatiPhase}**
+            • **Sade Sati In-Depth Overview**: ${dosha.sadeSatiDetails}
 
-            • **Kaal Sarp Status**: ${if (dosha.hasKaalSarpDosha) "Active (${dosha.kaalSarpType})" else "No Kaal Sarp Dosha"}
+            • **Kaal Sarp Yoga Status**: ${if (dosha.hasKaalSarpDosha) "Active (${dosha.kaalSarpType})" else "Absent — Planetary axis is clear"}
 
-            ✨ **Recommended Vedic Remedies**:
-            $remediesList
-            • **Daily Mantra**: Recite 'Om Namah Shivaya' or 'Hanuman Chalisa' 108 times.
+            💡 **Actionable Astrological Suggestions & Practical Guidance**:
+            $suggestionsList
+            • **Daily Alignment Practice**: Recite 'Om Namah Shivaya' or 'Hanuman Chalisa' 108 times daily for mental peace and planetary balance.
+            • **Auspicious Color Alignment**: Incorporate ${chart.details.luckyColors} in your daily attire for positive energy absorption.
         """.trimIndent()
     }
 
-    private fun calculateDynamicQuestionAnswer(chart: FullKundaliChart?, question: String): String {
-        val qLower = question.lowercase()
+    private fun getHousePlanetsStr(chart: FullKundaliChart?, houseNumber: Int): String {
+        if (chart == null) return "None"
+        val occupants = chart.planetPositions.filter { it.houseNumber == houseNumber }
+        if (occupants.isEmpty()) return "None (Aspects apply)"
+        return occupants.joinToString(", ") { "${it.planet.nameSa} (${it.rashi.englishName}, ${String.format(Locale.US, "%.1f°", it.degree)}${if (it.isRetrograde) " Vakri" else ""})" }
+    }
+
+    private fun getLordPlacementStr(chart: FullKundaliChart?, houseNumber: Int): String {
+        if (chart == null) return "Lord active"
+        val lordName = chart.houseSignMap[houseNumber]?.rulingPlanet ?: "Lord"
+        val lordPlanetEnum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lordName, ignoreCase = true) || it.nameSa.equals(lordName, ignoreCase = true) }
+        if (lordPlanetEnum != null) {
+            val pos = chart.planetPositions.firstOrNull { it.planet == lordPlanetEnum }
+            if (pos != null) {
+                return "**$lordName** placed in House ${pos.houseNumber} (${pos.rashi.englishName}, ${pos.nakshatra})"
+            }
+        }
+        return "**$lordName**"
+    }
+
+    private fun getSpouseTraits(h7Sign: ZodiacSign?): String {
+        return when (h7Sign) {
+            ZodiacSign.ARIES -> "Bold, adventurous, energetic, and action-oriented partner with strong leadership traits."
+            ZodiacSign.TAURUS -> "Grounded, practical, artistic, loyal, and loving partner who deeply values financial and home stability."
+            ZodiacSign.GEMINI -> "Intellectual, witty, articulate, adaptable, and versatile partner who thrives on mental engagement and communication."
+            ZodiacSign.CANCER -> "Nurturing, deeply caring, emotional, family-oriented, and highly empathetic life partner."
+            ZodiacSign.LEO -> "Charismatic, noble, dignified, expressive, warm-hearted, and confident partner with a magnetic presence."
+            ZodiacSign.VIRGO -> "Analytical, organized, detail-oriented, supportive, refined, and highly practical partner."
+            ZodiacSign.LIBRA -> "Charming, diplomatic, artistic, romantic, fair-minded, and aesthetically inclined life partner."
+            ZodiacSign.SCORPIO -> "Intense, deeply loyal, transformative, intuitive, protective, and devoted life partner."
+            ZodiacSign.SAGITTARIUS -> "Philosophical, optimistic, independent, adventure-loving, spiritual, and broad-minded partner."
+            ZodiacSign.CAPRICORN -> "Mature, structured, highly disciplined, goal-driven, steadfast, and deeply reliable life partner."
+            ZodiacSign.AQUARIUS -> "Innovative, humanitarian, intellectually independent, progressive, and friendship-oriented partner."
+            ZodiacSign.PISCES -> "Gentle, compassionate, highly creative, spiritual, intuitive, and deeply empathetic partner."
+            else -> "Harmonious, supportive, and complementary life partner."
+        }
+    }
+
+    private fun calculateMarriageTimelineText(chart: FullKundaliChart?, currentYear: Int): String {
+        if (chart == null) return "• **$currentYear – ${currentYear + 1}**: Active relationship alignment phase."
+        val h7 = chart.houseSignMap[7] ?: ZodiacSign.LIBRA
+        val lord7 = h7.rulingPlanet
+        val dashaPlanet = chart.currentMahadasha.planet.nameSa
+        val seed = kotlin.math.abs((chart.name + h7.englishName + "marriage").hashCode())
+        val offset = seed % 3
+        val startYr = currentYear + offset
+        val endYr = startYr + 1
+        val consolYr = endYr + 1
+
+        val reason = when (offset) {
+            0 -> "Active 7th House (${h7.englishName}) alignment during current **$dashaPlanet Mahadasha** creates prime planetary support for engagement, marriage proposals, or meeting a partner."
+            1 -> "Upcoming transit over your 7th House axis (${h7.englishName}) in **$startYr – $endYr** opens a high-probability window for finalizing marriage plans with a compatible partner."
+            else -> "Dasha sub-period shift in **$startYr – $endYr** activating your 7th Lord (**$lord7**) brings strong planetary support for engagement and long-term commitment."
+        }
+
+        return """
+            • **$startYr – $endYr ⭐⭐⭐⭐⭐ (Peak Relationship Window)**: $reason
+            • **$consolYr**: Establishing marital harmony, shared home creation, and family consolidation.
+        """.trimIndent()
+    }
+
+    private fun getMarriageSuggestions(chart: FullKundaliChart?): List<String> {
+        if (chart == null) return listOf("Maintain open, honest communication with your partner.", "Establish joint long-term goals.")
+        val h7 = chart.houseSignMap[7] ?: ZodiacSign.LIBRA
+        val lord7 = h7.rulingPlanet
+        val list = mutableListOf<String>()
+
+        val signTip = when (h7.element) {
+            "Air" -> "Prioritize open intellectual discussions, shared hobbies, and regular verbal expression to nurture mental closeness with your 7th House (${h7.englishName}) energy."
+            "Fire" -> "Encourage mutual independence, joint physical activities, and outdoor adventures to channel energetic passion constructively."
+            "Earth" -> "Focus on mutual commitment, long-term financial stability, and patient trust-building as trust develops steadily over time."
+            "Water" -> "Cultivate deep emotional security, empathetic listening, and a soothing home atmosphere for quality time together."
+            else -> "Maintain open, respectful dialogue and shared core values."
+        }
+        list.add(signTip)
+
+        if (chart.doshaReport.hasManglikDosha) {
+            list.add("Harmonize Mars energy by reciting Hanuman Chalisa on Tuesdays (${chart.doshaReport.manglikSeverity} Manglik Intensity) and seeking a partner with complementary fire/earth balance.")
+        } else {
+            list.add("Capitalize on your non-Manglik chart balance to build joint wealth, family prosperity, and shared financial investments with your partner.")
+        }
+
+        val lordTip = when (lord7.uppercase()) {
+            "MERCURY", "BUDH" -> "Recite 'Om Budhaya Namah' on Wednesdays and keep communication transparent during planetary retrogrades."
+            "SATURN", "SHANI" -> "Recite 'Om Sham Shanayscharaya Namah' on Saturdays and cultivate patience in long-term relationship commitments."
+            "VENUS", "SHUKRA" -> "Recite 'Om Shukraya Namah' on Fridays and incorporate soft pink or white tones in your attire for relationship harmony."
+            "JUPITER", "GURU" -> "Recite 'Om Gram Greem Grom Sah Gurave Namah' on Thursdays and seek wisdom and mutual respect in joint decisions."
+            "MARS", "MANGAL" -> "Recite 'Om Angarkaya Namah' on Tuesdays and practice mindful patience during high-energy discussions."
+            "SUN", "SURYA" -> "Recite 'Om Suryaya Namah' at sunrise and maintain noble, generous communication with your partner."
+            "MOON", "CHANDRA" -> "Recite 'Om Som Somaya Namah' on Mondays and keep liquid water offerings for emotional peace."
+            else -> "Recite 'Om Namah Shivaya' daily for relationship grace and marital peace."
+        }
+        list.add(lordTip)
+
+        return list
+    }
+
+    private fun getCareerDomains(h10Sign: ZodiacSign?): String {
+        return when (h10Sign) {
+            ZodiacSign.ARIES -> "Executive Leadership, Defense, Engineering, Sports Management, Surgery, Entrepreneurship."
+            ZodiacSign.TAURUS -> "Corporate Banking, Asset Management, Real Estate, Luxury Branding, Interior Design, Gastronomy."
+            ZodiacSign.GEMINI -> "IT & Software Engineering, Digital Media, Journalism, Marketing, Analytics, Public Relations."
+            ZodiacSign.CANCER -> "Healthcare, Education, Hospitality, HR Management, Public Administration, Marine Industries."
+            ZodiacSign.LEO -> "Civil Services, Corporate Governance, Political Strategy, Brand Management, Executive Leadership."
+            ZodiacSign.VIRGO -> "Financial Auditing, Data Science, Medical Research, Operations Management, Quality Assurance."
+            ZodiacSign.LIBRA -> "Legal Practice, Corporate Diplomacy, Fashion, Architecture, Public Relations, Interior Design."
+            ZodiacSign.SCORPIO -> "Cyber Security, Intelligence, Pharmaceutical R&D, Forensics, Data Mining, Strategic Finance."
+            ZodiacSign.SAGITTARIUS -> "University Academia, Publishing, Corporate Law, International Trade, Strategic Advisory."
+            ZodiacSign.CAPRICORN -> "Government Administration, Civil Engineering, Supply Chain, Corporate Finance, Heavy Industry."
+            ZodiacSign.AQUARIUS -> "AI & Deep Tech, Aerospace, Social Enterprise, Scientific R&D, Network Architecture."
+            ZodiacSign.PISCES -> "Psychology, Creative Arts, Pharmaceuticals, Marine Science, Global Philanthropy, Healing Arts."
+            else -> "Management, Technology, Strategy, Leadership, Creative Consultation."
+        }
+    }
+
+    private fun calculateCareerTimelineText(chart: FullKundaliChart?, currentYear: Int): String {
+        if (chart == null) return "• **$currentYear – ${currentYear + 1}**: Phase for professional growth."
+        val h10 = chart.houseSignMap[10] ?: ZodiacSign.CAPRICORN
+        val lord10 = h10.rulingPlanet
+        val dashaPlanet = chart.currentMahadasha.planet.nameSa
+        val seed = kotlin.math.abs((chart.name + h10.englishName + "career").hashCode())
+        val offset = seed % 3
+        val startYr = currentYear + offset
+        val endYr = startYr + 1
+        val consolYr = endYr + 2
+
+        val reason = when (offset) {
+            0 -> "Favorable 10th House (${h10.englishName}) alignment during **$dashaPlanet Mahadasha** brings peak performance recognition, promotion, or executive leadership opportunities."
+            1 -> "Upcoming transit over your 10th Lord (**$lord10**) in **$startYr – $endYr** opens high-probability windows for career transition, salary hike, or new job offers."
+            else -> "Dasha sub-period shift in **$startYr – $endYr** activating your 10th House (${h10.englishName}) accelerates skill mastery, professional standing, and business authority."
+        }
+
+        return """
+            • **$startYr – $endYr ⭐⭐⭐⭐⭐ (Peak Career Growth Window)**: $reason
+            • **$startYr – $consolYr**: Sustained authority, team leadership, and financial consolidation in your domain.
+        """.trimIndent()
+    }
+
+    private fun getCareerSuggestions(chart: FullKundaliChart?): List<String> {
+        if (chart == null) return listOf("Focus on continuous skill development and leadership.")
+        val h10 = chart.houseSignMap[10] ?: ZodiacSign.CAPRICORN
+        val lord10 = h10.rulingPlanet
+        val list = mutableListOf<String>()
+
+        val elementTip = when (h10.element) {
+            "Fire" -> "Target high-visibility leadership roles, initiate new project drives, and showcase decisive problem-solving in line with your 10th House (${h10.englishName}) drive."
+            "Earth" -> "Focus on structured execution, operational efficiency, long-term corporate governance, and financial ROI in your 10th House (${h10.englishName}) domain."
+            "Air" -> "Leverage digital communication, cross-functional networking, data insights, and tech frameworks under 10th House (${h10.englishName}) intellect."
+            "Water" -> "Build empathetic team cultures, trust-based stakeholder relationships, and intuitive strategic vision under 10th House (${h10.englishName}) sensitivity."
+            else -> "Focus on strategic consistency and continuous skill upgrading."
+        }
+        list.add(elementTip)
+
+        val lordMantra = when (lord10.uppercase()) {
+            "SUN", "SURYA" -> "Offer water to Sun at sunrise while reciting 'Om Suryaya Namah' 108 times for public standing and executive authority."
+            "SATURN", "SHANI" -> "Maintain strict punctuality, disciplined work ethics, and recite 'Om Sham Shanayscharaya Namah' on Saturdays."
+            "MERCURY", "BUDH" -> "Recite 'Om Budhaya Namah' on Wednesdays to boost analytical precision, coding/communication, and negotiation."
+            "JUPITER", "GURU" -> "Seek mentorship from senior industry leaders and recite 'Om Gurave Namah' on Thursdays."
+            "MARS", "MANGAL" -> "Channel high initiative into physical task execution while reciting 'Om Angarkaya Namah' on Tuesdays."
+            "VENUS", "SHUKRA" -> "Enhance workplace presentation, team aesthetics, and corporate diplomacy."
+            "MOON", "CHANDRA" -> "Keep mental equilibrium under pressure and practice calm decision-making."
+            else -> "Recite 'Om Namah Shivaya' daily for professional clarity and career protection."
+        }
+        list.add(lordMantra)
+
+        return list
+    }
+
+    private fun calculateWealthTimelineText(chart: FullKundaliChart?, currentYear: Int): String {
+        if (chart == null) return "• **$currentYear – ${currentYear + 1}**: Financial accumulation phase."
+        val h2 = chart.houseSignMap[2] ?: ZodiacSign.TAURUS
+        val lord2 = h2.rulingPlanet
+        val seed = kotlin.math.abs((chart.name + h2.englishName + "wealth").hashCode())
+        val offset = seed % 3
+        val startYr = currentYear + offset
+        val endYr = startYr + 1
+
+        return """
+            • **$currentYear**: Focus on structured budgeting, debt reduction, and building liquid emergency reserves.
+            • **$startYr – $endYr ⭐⭐⭐⭐⭐ (Financial Acceleration Window)**: Transits activating your 2nd House (${h2.englishName}) and 2nd Lord (**$lord2**) bring salary increases, profitable investments, or asset accumulation.
+        """.trimIndent()
+    }
+
+    private fun getWealthSuggestions(chart: FullKundaliChart?): List<String> {
+        if (chart == null) return listOf("Maintain disciplined monthly savings.")
+        val h2 = chart.houseSignMap[2] ?: ZodiacSign.TAURUS
+        val list = mutableListOf<String>()
+
+        val strat = when (h2.element) {
+            "Fire" -> "Invest in high-growth equities, technological innovations, and energetic venture assets under 2nd House (${h2.englishName}) drive."
+            "Earth" -> "Prioritize landed property, precious metals (Gold/Silver), mutual funds, and fixed-income assets under 2nd House (${h2.englishName}) stability."
+            "Air" -> "Diversify into digital portfolios, IP/software ventures, communication tech, and trading accounts under 2nd House (${h2.englishName}) intellect."
+            "Water" -> "Invest in healthcare/pharma funds, liquid funds, marine/hospitality ventures, and systematic wealth compounding under 2nd House (${h2.englishName}) intuition."
+            else -> "Maintain systematic monthly investments in low-risk instruments."
+        }
+        list.add(strat)
+
+        list.add("Recite 'Mahalakshmi Ashtakam' or 'Om Shreem Hreem Kleem Mahalaxmiyei Namah' on Fridays for steady wealth attraction.")
+        return list
+    }
+
+    private fun calculateHealthTimelineText(chart: FullKundaliChart?, currentYear: Int): String {
+        if (chart == null) return "• **$currentYear**: Vitality maintenance phase."
+        val asc = chart.ascendant
+        val seed = kotlin.math.abs((chart.name + asc.englishName + "health").hashCode())
+        val offset = seed % 2
+        val peakYr = currentYear + offset
+
+        return """
+            • **$currentYear**: Focus on building stamina, posture alignment, and regular physical movement tailored to your **${asc.englishName} Ascendant** (${asc.element} element).
+            • **$peakYr ⭐⭐⭐⭐⭐**: High vitality, improved immune response, and physical endurance under your active **${chart.currentMahadasha.planet.nameSa} Mahadasha**.
+        """.trimIndent()
+    }
+
+    private fun getHealthSuggestions(chart: FullKundaliChart?): List<String> {
+        if (chart == null) return listOf("Maintain a balanced diet and regular exercise.")
+        val asc = chart.ascendant
+        val list = mutableListOf<String>()
+
+        val elementAdvice = when (asc.element) {
+            "Fire" -> "Manage body heat and physical exhaustion through regular hydration, morning Surya Namaskar, and cooling foods."
+            "Earth" -> "Support digestive metabolism and joint flexibility through daily walking, posture stretches, and balanced fiber intake."
+            "Air" -> "Calm nervous system activity through 15 minutes of daily Pranayama, structured sleep hygiene, and mindfulness."
+            "Water" -> "Maintain lymphatic balance, optimal fluid intake, and emotional serenity through evening meditation."
+            else -> "Maintain daily physical exercise and balanced nutrition."
+        }
+        list.add(elementAdvice)
+
+        if (chart.doshaReport.sadeSatiPhase != "None") {
+            list.add("Saturn Sade Sati (${chart.doshaReport.sadeSatiPhase}): Recite Hanuman Chalisa or 'Om Sham Shanayscharaya Namah' on Saturdays for mental fortitude.")
+        } else {
+            list.add("Recite 'Mahamrityunjaya Mantra' 108 times for health protection, immunity, and overall physical vitality.")
+        }
+
+        return list
+    }
+
+    private fun calculateDynamicQuestionAnswer(
+        chart: FullKundaliChart?,
+        partnerChart: FullKundaliChart?,
+        question: String
+    ): String {
+        val qTrimmed = question.trim()
+        val qLower = qTrimmed.lowercase()
         val name = chart?.name ?: "Seeker"
         val lagna = chart?.ascendant?.englishName ?: "Aries"
+        val lagnaSanskrit = chart?.ascendant?.sanskritName ?: "Mesha"
+        val lagnaElement = chart?.ascendant?.element ?: "Fire"
         val rashi = chart?.moonRashi?.englishName ?: "Taurus"
+        val rashiSanskrit = chart?.moonRashi?.sanskritName ?: "Vrishabha"
         val nakshatra = chart?.nakshatra ?: "Ashwini"
+        val nakshatraLord = chart?.nakshatraLord?.nameSa ?: "Ketu"
         val dasha = chart?.currentMahadasha?.planet?.nameSa ?: "Jupiter"
-        val tenthLord = chart?.houseSignMap?.get(10)?.rulingPlanet ?: "Sun"
+        val antardasha = chart?.currentAntardasha ?: "Self Sub-Period"
+        val dashaStart = chart?.currentMahadasha?.startDate ?: "Current"
+        val dashaEnd = chart?.currentMahadasha?.endDate ?: "Future"
+        
+        val firstLord = chart?.houseSignMap?.get(1)?.rulingPlanet ?: "Mars"
+        val secondLord = chart?.houseSignMap?.get(2)?.rulingPlanet ?: "Venus"
+        val thirdLord = chart?.houseSignMap?.get(3)?.rulingPlanet ?: "Mercury"
+        val fourthLord = chart?.houseSignMap?.get(4)?.rulingPlanet ?: "Moon"
+        val fifthLord = chart?.houseSignMap?.get(5)?.rulingPlanet ?: "Sun"
+        val sixthLord = chart?.houseSignMap?.get(6)?.rulingPlanet ?: "Mercury"
         val seventhLord = chart?.houseSignMap?.get(7)?.rulingPlanet ?: "Venus"
-        val secondLord = chart?.houseSignMap?.get(2)?.rulingPlanet ?: "Mercury"
+        val eighthLord = chart?.houseSignMap?.get(8)?.rulingPlanet ?: "Mars"
+        val ninthLord = chart?.houseSignMap?.get(9)?.rulingPlanet ?: "Jupiter"
+        val tenthLord = chart?.houseSignMap?.get(10)?.rulingPlanet ?: "Saturn"
+        val eleventhLord = chart?.houseSignMap?.get(11)?.rulingPlanet ?: "Saturn"
+        val twelfthLord = chart?.houseSignMap?.get(12)?.rulingPlanet ?: "Jupiter"
 
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
 
-        return when {
-            qLower.contains("career") || qLower.contains("job") || qLower.contains("promotion") || qLower.contains("business") || qLower.contains("work") || qLower.contains("salary") -> """
-                💼 **On-Device Career & Professional Destiny Calculation for $name**
+        val mainAnswer = when {
+            // 1. Education / Exams / Studies / Competitive Exams / UPSC / Admission
+            qLower.contains("exam") || qLower.contains("study") || qLower.contains("education") || qLower.contains("school") || qLower.contains("college") || qLower.contains("upsc") || qLower.contains("admission") || qLower.contains("degree") || qLower.contains("student") -> {
+                val eduSeed = kotlin.math.abs((name + "education").hashCode()) % 3
+                val eduStart = currentYear + eduSeed
+                """
+                🎓 **Astrological Calculation & Guidance for Education & Exams for $name**
 
-                🪐 **Chart Analysis for Your Question ("$question")**:
-                • **10th House (Karma Bhava)**: In your **$lagna Ascendant**, the 10th house is governed by **$tenthLord**, granting strong analytical execution and executive potential.
-                • **Moon & Nakshatra**: Your Moon in **$rashi** ($nakshatra Nakshatra) gives strategic perseverance.
-                • **Dasha Period**: Running **$dasha Mahadasha** (${chart?.currentMahadasha?.startDate ?: currentYear.toString()} – ${chart?.currentMahadasha?.endDate ?: (currentYear + 8).toString()}), converting past efforts into career growth.
+                🪐 **Specific Chart Placements for Your Query ("$qTrimmed")**:
+                • **Ascendant (Lagna)**: **$lagna** ($lagnaSanskrit - $lagnaElement element), governed by ${getLordPlacementStr(chart, 1)}.
+                • **5th House (Intellect & Exams)**: Zodiac sign **${chart?.houseSignMap?.get(5)?.englishName}**, Lord ${getLordPlacementStr(chart, 5)}. Occupants: ${getHousePlanetsStr(chart, 5)}.
+                • **4th House (Memory & Learning)**: Zodiac sign **${chart?.houseSignMap?.get(4)?.englishName}**, Lord ${getLordPlacementStr(chart, 4)}. Occupants: ${getHousePlanetsStr(chart, 4)}.
+                • **6th House (Competitions)**: Zodiac sign **${chart?.houseSignMap?.get(6)?.englishName}**, Lord ${getLordPlacementStr(chart, 6)}. Occupants: ${getHousePlanetsStr(chart, 6)}.
+                • **Moon & Nakshatra**: Moon in **$rashi** ($nakshatra Nakshatra, Pada ${chart?.nakshatraPada ?: 1}, Lord: $nakshatraLord).
+                • **Active Planetary Period**: Currently in **$dasha Mahadasha** ($dashaStart – $dashaEnd) with **$antardasha**.
 
-                📅 **Multi-Year Career Timeline**:
-                • **${currentYear}**: Skill consolidation and workload stabilization.
-                • **${currentYear + 1} ⭐⭐⭐⭐⭐**: Highly favorable window for job advancement, promotion, or new opportunities.
-                • **${currentYear + 2}–${currentYear + 4}**: Sustained leadership authority and financial gains.
+                📅 **Target Education Timeline & Exam Windows for $name**:
+                • **$currentYear**: Focus on revision and core concepts during active $dasha period.
+                • **$eduStart – ${eduStart + 1} ⭐⭐⭐⭐⭐ (Peak Academic Success)**: Highly favorable transit over your 5th house axis (${chart?.houseSignMap?.get(5)?.englishName}), favoring competitive exams and degree admissions.
 
-                💡 **Strategic Career Guidance**:
-                1. Focus on upgrading core technical and domain certifications.
-                2. Optimal career switch window: **Late $currentYear to Mid ${currentYear + 1}**.
+                💡 **Actionable Astrological Suggestions**:
+                1. Practice core analytical study during early morning (Brahma Muhurta) to align with your $lagna Ascendant energy.
+                2. Recite 'Om Eim Saraswatyai Namah' 108 times daily before study sessions to strengthen Mercury/Jupiter absorption.
+                3. Sit facing North or East to align with positive magnetic currents.
 
-                ✨ **Remedies for Career**: Recite 'Om Suryaya Namah' 108 times at sunrise; wear ${chart?.details?.luckyColors ?: "Gold & Royal Blue"}.
+                ✨ **Auspicious Alignments & Positive Suggestions**:
+                • **Auspicious Color Tones**: ${chart?.details?.luckyColors ?: "Emerald Green & Bright Yellow"}.
+                • **Lucky Gemstone Alignment**: ${chart?.details?.luckyGemstone ?: "Emerald / Yellow Sapphire"}.
+                • **Ishta Devata**: ${chart?.details?.ishtaDevata ?: "Goddess Saraswati / Lord Ganesha"}.
+                """.trimIndent()
+            }
+
+            // 2. Foreign Travel / Abroad / Visa / Immigration / Relocation
+            qLower.contains("abroad") || qLower.contains("foreign") || qLower.contains("visa") || qLower.contains("immigration") || qLower.contains("travel") || qLower.contains("relocat") || qLower.contains("settle") || qLower.contains("overseas") -> {
+                val travelSeed = kotlin.math.abs((name + "travel").hashCode()) % 3
+                val travelStart = currentYear + travelSeed
+                """
+                ✈️ **Astrological Calculation for Foreign Travel & Relocation for $name**
+
+                🪐 **Specific Chart Placements for Your Query ("$qTrimmed")**:
+                • **12th House (Foreign Lands)**: Zodiac sign **${chart?.houseSignMap?.get(12)?.englishName}**, Lord ${getLordPlacementStr(chart, 12)}. Occupants: ${getHousePlanetsStr(chart, 12)}.
+                • **9th House (Long Journeys & Fortune)**: Zodiac sign **${chart?.houseSignMap?.get(9)?.englishName}**, Lord ${getLordPlacementStr(chart, 9)}. Occupants: ${getHousePlanetsStr(chart, 9)}.
+                • **1st House (Self & Body)**: **$lagna Ascendant**, Lord ${getLordPlacementStr(chart, 1)}.
+                • **Moon & Nakshatra**: Moon in **$rashi** ($nakshatra Nakshatra, Ruled by $nakshatraLord).
+                • **Active Planetary Period**: Running **$dasha Mahadasha** ($dashaStart to $dashaEnd).
+
+                📅 **Foreign Travel & Visa Milestone Windows for $name**:
+                • **$currentYear**: Preparation of documentation and global applications under active $dasha Dasha.
+                • **$travelStart – ${travelStart + 1} ⭐⭐⭐⭐⭐ (Auspicious Travel Window)**: Transit activation of your 9th/12th house axis, opening visa approvals and overseas relocation.
+
+                💡 **Actionable Astrological Suggestions**:
+                1. Submit key visa applications on Thursdays or Saturdays during waxing Moon.
+                2. Recite 'Om Namo Bhagavate Vasudevaya' 108 times for smooth transit and global opportunity.
+
+                ✨ **Auspicious Alignments & Positive Suggestions**:
+                • **Auspicious Color Tones**: ${chart?.details?.luckyColors ?: "Royal Blue & Crisp White"}.
+                • **Lucky Direction**: ${chart?.details?.luckyDirection ?: "North-West"}.
+                """.trimIndent()
+            }
+
+            // 3. Property / House / Land / Vehicle / Car Purchase
+            qLower.contains("house") || qLower.contains("property") || qLower.contains("flat") || qLower.contains("land") || qLower.contains("car") || qLower.contains("vehicle") || qLower.contains("real estate") || qLower.contains("asset") -> {
+                val propSeed = kotlin.math.abs((name + "property").hashCode()) % 3
+                val propStart = currentYear + propSeed
+                """
+                🏡 **Astrological Calculation for Property & Assets for $name**
+
+                🪐 **Specific Chart Placements for Your Query ("$qTrimmed")**:
+                • **4th House (Property & Vehicles)**: Zodiac sign **${chart?.houseSignMap?.get(4)?.englishName}**, Lord ${getLordPlacementStr(chart, 4)}. Occupants: ${getHousePlanetsStr(chart, 4)}.
+                • **1st House (Lagna)**: **$lagna Ascendant**, Lord ${getLordPlacementStr(chart, 1)}.
+                • **Planet Occupants**: Mars placement: ${chart?.planetPositions?.firstOrNull { it.planet == VedicPlanet.MARS }?.let { "House ${it.houseNumber} (${it.rashi.englishName})" } ?: "Direct"}; Venus placement: ${chart?.planetPositions?.firstOrNull { it.planet == VedicPlanet.VENUS }?.let { "House ${it.houseNumber} (${it.rashi.englishName})" } ?: "Direct"}.
+                • **Active Planetary Period**: **$dasha Mahadasha** ($dashaStart – $dashaEnd).
+
+                📅 **Asset Acquisition Timeline for $name**:
+                • **$currentYear**: Financial planning and property search.
+                • **$propStart – ${propStart + 1} ⭐⭐⭐⭐⭐ (Prime Asset Window)**: Auspicious planetary transits activate the 4th house (${chart?.houseSignMap?.get(4)?.englishName}), facilitating property purchase or new vehicle registration.
+
+                💡 **Actionable Astrological Suggestions**:
+                1. Choose properties with East or North entry orientation to align with Vastu currents.
+                2. Perform a traditional Vastu Puja and recite 'Om Vastu Purushaya Namah' before moving in.
+
+                ✨ **Auspicious Colors**: ${chart?.details?.luckyColors ?: "Terra Cotta, Warm Gold & White"}.
+                """.trimIndent()
+            }
+
+            // 4. Gemstones / Lucky Colors / Lucky Items / Mantras
+            qLower.contains("gemstone") || qLower.contains("stone") || qLower.contains("lucky color") || qLower.contains("mantra") || qLower.contains("color") || qLower.contains("wear") || qLower.contains("lucky day") -> """
+                💎 **Astrological Gemstone & Auspicious Guidance for $name**
+
+                🪐 **Specific Chart Analysis for Your Query ("$qTrimmed")**:
+                • **Ascendant (Lagna) Lord**: Governed by ${getLordPlacementStr(chart, 1)} ($lagna Ascendant).
+                • **5th House (Luck & Intellect) Lord**: Governed by ${getLordPlacementStr(chart, 5)} (${chart?.houseSignMap?.get(5)?.englishName}).
+                • **9th House (Bhagya & Fortune) Lord**: Governed by ${getLordPlacementStr(chart, 9)} (${chart?.houseSignMap?.get(9)?.englishName}).
+                • **Moon Sign & Nakshatra**: Moon in **$rashi** ($nakshatra Nakshatra, Ruled by $nakshatraLord).
+
+                ✨ **Personalized Gemstone & Auspicious Recommendations for $name**:
+                • **Primary Life Gemstone**: **${chart?.details?.luckyGemstone ?: "Yellow Sapphire / Emerald"}** set in Gold or Silver, worn on the designated finger on an auspicious morning.
+                • **Auspicious Colors**: **${chart?.details?.luckyColors ?: "Gold, Crimson, & White"}**.
+                • **Auspicious Days**: **${chart?.details?.luckyDays ?: "Thursday & Sunday"}** for critical decisions.
+                • **Ishta Devata**: **${chart?.details?.ishtaDevata ?: "Lord Vishnu / Lord Shiva"}**.
+
+                💡 **Actionable Astrological Suggestions**:
+                1. Wear your auspicious color tones on crucial interview or business meeting days.
+                2. Recite 'Om Namah Shivaya' 108 times daily for mental peace and planetary balance.
             """.trimIndent()
 
-            qLower.contains("marriage") || qLower.contains("love") || qLower.contains("relationship") || qLower.contains("partner") || qLower.contains("spouse") || qLower.contains("wife") || qLower.contains("husband") || qLower.contains("wedding") -> """
-                💖 **On-Device Marriage & Relationship Calculation for $name**
+            // 5. Business / Startup / Trade / Partnership
+            qLower.contains("business") || qLower.contains("startup") || qLower.contains("partnership") || qLower.contains("trade") || qLower.contains("entrepreneur") || qLower.contains("company") || qLower.contains("client") -> {
+                val bizSeed = kotlin.math.abs((name + "business").hashCode()) % 3
+                val bizStart = currentYear + bizSeed
+                """
+                🚀 **Astrological Calculation for Business & Entrepreneurship for $name**
 
-                🪐 **Chart Analysis for Your Question ("$question")**:
-                • **7th House (Kalatra Bhava)**: Governed by **$seventhLord** in your **$lagna Ascendant** chart.
-                • **Moon & Nakshatra**: **$rashi** ($nakshatra Nakshatra) indicates high emotional devotion and mutual respect.
-                • **Manglik Status**: ${if (chart?.doshaReport?.hasManglikDosha == true) "Manglik placement present (Matching recommended)" else "Non-Manglik (Smooth alignment)"}
+                🪐 **Specific Chart Placements for Your Query ("$qTrimmed")**:
+                • **7th House (Commerce & Trade)**: Zodiac sign **${chart?.houseSignMap?.get(7)?.englishName}**, Lord ${getLordPlacementStr(chart, 7)}. Occupants: ${getHousePlanetsStr(chart, 7)}.
+                • **10th House (Profession & Authority)**: Zodiac sign **${chart?.houseSignMap?.get(10)?.englishName}**, Lord ${getLordPlacementStr(chart, 10)}. Occupants: ${getHousePlanetsStr(chart, 10)}.
+                • **11th House (Financial Gains)**: Zodiac sign **${chart?.houseSignMap?.get(11)?.englishName}**, Lord ${getLordPlacementStr(chart, 11)}. Occupants: ${getHousePlanetsStr(chart, 11)}.
+                • **Active Mahadasha**: Running **$dasha Mahadasha** ($dashaStart – $dashaEnd).
 
-                📅 **Relationship & Marriage Window**:
-                • **${currentYear} – ${currentYear + 1} ⭐⭐⭐⭐⭐**: Peak planetary window to meet a supportive partner or solidify wedding plans.
-                • **${currentYear + 2}**: Setting up family home and shared long-term investments.
+                📅 **Business Expansion Timeline for $name**:
+                • **$currentYear**: Validation of products/services and client agreements.
+                • **$bizStart – ${bizStart + 1} ⭐⭐⭐⭐⭐ (Growth Phase)**: High favorability for new launches and securing investment contracts under $dasha Dasha.
 
-                💡 **Remedies for Love & Marriage**: Recite 'Om Shukraya Namah' or 'Om Lakshmi Narayana Namah' on Fridays. Favorable colors: White & Soft Pink.
+                💡 **Actionable Business Suggestions**:
+                1. Sign major contracts on Wednesdays or Fridays during waxing Moon phases.
+                2. Keep workplace cash box aligned with your lucky direction (${chart?.details?.luckyDirection ?: "East"}).
+                """.trimIndent()
+            }
+
+            // 6. Career / Job / Promotion / Salary
+            qLower.contains("career") || qLower.contains("job") || qLower.contains("promotion") || qLower.contains("work") || qLower.contains("salary") || qLower.contains("boss") || qLower.contains("office") || qLower.contains("interview") -> {
+                val careerTimeline = calculateCareerTimelineText(chart, currentYear)
+                val careerDomains = getCareerDomains(chart?.houseSignMap?.get(10))
+                val careerSuggList = getCareerSuggestions(chart).mapIndexed { idx, item -> "${idx + 1}. $item" }.joinToString("\n")
+
+                """
+                💼 **Comprehensive Career & Professional Destiny Forecast for $name**
+
+                🪐 **Specific Chart Analysis for Your Query ("$qTrimmed")**:
+                • **10th House (Karma & Profession)**: In your **$lagna Ascendant** chart, House 10 is **${chart?.houseSignMap?.get(10)?.englishName}**, governed by ${getLordPlacementStr(chart, 10)}. Occupants: ${getHousePlanetsStr(chart, 10)}.
+                • **Recommended Career Domains**: $careerDomains
+                • **6th House (Service & Work Environment)**: House 6 is **${chart?.houseSignMap?.get(6)?.englishName}**, governed by ${getLordPlacementStr(chart, 6)}. Occupants: ${getHousePlanetsStr(chart, 6)}.
+                • **11th House (Income & Financial Growth)**: House 11 is **${chart?.houseSignMap?.get(11)?.englishName}**, governed by ${getLordPlacementStr(chart, 11)}. Occupants: ${getHousePlanetsStr(chart, 11)}.
+                • **Moon Sign & Nakshatra**: Moon in **$rashi** ($nakshatra Nakshatra, Pada ${chart?.nakshatraPada ?: 1}, Ruled by $nakshatraLord).
+                • **Active Mahadasha**: Currently navigating **$dasha Mahadasha** ($dashaStart – $dashaEnd) with **$antardasha**.
+
+                📅 **Multi-Year Career Timeline & Key Milestones for $name**:
+                $careerTimeline
+
+                💡 **Actionable Career Suggestions**:
+                $careerSuggList
+
+                ✨ **Auspicious Practices & Suggestions**:
+                • **Daily Focus**: Recite 'Om Suryaya Namah' 108 times at sunrise for career vitality.
+                • **Auspicious Attire Colors**: ${chart?.details?.luckyColors ?: "Gold, Royal Blue, & Warm Amber"}.
+                """.trimIndent()
+            }
+
+            // 7. Marriage / Love / Relationship
+            qLower.contains("marriage") || qLower.contains("marage") || qLower.contains("love") || qLower.contains("relationship") || qLower.contains("partner") || qLower.contains("spouse") || qLower.contains("wife") || qLower.contains("husband") || qLower.contains("wedding") || qLower.contains("engagement") -> {
+                val spouseTraits = getSpouseTraits(chart?.houseSignMap?.get(7))
+                val marriageTimeline = calculateMarriageTimelineText(chart, currentYear)
+                val marriageSuggList = getMarriageSuggestions(chart).mapIndexed { idx, item -> "${idx + 1}. $item" }.joinToString("\n")
+
+                """
+                💖 **Comprehensive Marriage & Relationship Destiny Forecast for $name**
+
+                🪐 **Specific Chart Analysis for Your Query ("$qTrimmed")**:
+                • **7th House (Kalatra & Marriage)**: In your **$lagna Ascendant** chart, House 7 is **${chart?.houseSignMap?.get(7)?.englishName}**, governed by ${getLordPlacementStr(chart, 7)}. Occupants: ${getHousePlanetsStr(chart, 7)}.
+                • **Spouse Traits & Personality Profile**: $spouseTraits
+                • **Venus (Kalatra Karaka)**: Placement: ${chart?.planetPositions?.firstOrNull { it.planet == VedicPlanet.VENUS }?.let { "House ${it.houseNumber} (${it.rashi.englishName}, ${it.nakshatra})" } ?: "Direct"}.
+                • **Moon & Nakshatra**: Moon in **$rashi** ($nakshatra Nakshatra, Ruled by $nakshatraLord).
+                • **Manglik Status**: ${if (chart?.doshaReport?.hasManglikDosha == true) "Manglik (${chart.doshaReport.manglikSeverity} Intensity) — ${chart.doshaReport.manglikDetails}" else "Non-Manglik Chart — Natural planetary balance in marital houses."}
+                • **Active Mahadasha**: Currently running **$dasha Mahadasha** ($dashaStart – $dashaEnd).
+
+                📅 **Detailed Marriage & Relationship Timeline for $name**:
+                $marriageTimeline
+
+                💡 **Actionable Suggestions for Relationships**:
+                $marriageSuggList
+
+                ✨ **Auspicious Practices & Suggestions**:
+                • **Auspicious Attire Colors**: ${chart?.details?.luckyColors ?: "Soft Pink, White, & Rose Gold"}.
+                • **Personal Deity**: ${chart?.details?.ishtaDevata ?: "Lord Vishnu / Goddess Lakshmi"}.
+                """.trimIndent()
+            }
+
+            // 8. Wealth / Finance / Investment / Debt
+            qLower.contains("wealth") || qLower.contains("money") || qLower.contains("finance") || qLower.contains("investment") || qLower.contains("savings") || qLower.contains("debt") || qLower.contains("income") || qLower.contains("profit") -> {
+                val wealthTimeline = calculateWealthTimelineText(chart, currentYear)
+                val wealthSuggList = getWealthSuggestions(chart).mapIndexed { idx, item -> "${idx + 1}. $item" }.joinToString("\n")
+
+                """
+                💰 **Comprehensive Wealth & Financial Destiny Forecast for $name**
+
+                🪐 **Specific Chart Analysis for Your Query ("$qTrimmed")**:
+                • **2nd House (Wealth Accumulation)**: House 2 is **${chart?.houseSignMap?.get(2)?.englishName}**, governed by ${getLordPlacementStr(chart, 2)}. Occupants: ${getHousePlanetsStr(chart, 2)}.
+                • **11th House (Income & Profits)**: House 11 is **${chart?.houseSignMap?.get(11)?.englishName}**, governed by ${getLordPlacementStr(chart, 11)}. Occupants: ${getHousePlanetsStr(chart, 11)}.
+                • **Jupiter (Dhana Karaka)**: Placement: ${chart?.planetPositions?.firstOrNull { it.planet == VedicPlanet.JUPITER }?.let { "House ${it.houseNumber} (${it.rashi.englishName}, ${it.nakshatra})" } ?: "Direct"}.
+                • **Active Mahadasha**: Running **$dasha Mahadasha** ($dashaStart – $dashaEnd).
+
+                📅 **Multi-Year Financial Timeline for $name**:
+                $wealthTimeline
+
+                💡 **Actionable Financial Suggestions**:
+                $wealthSuggList
+
+                ✨ **Auspicious Practices & Suggestions**:
+                • **Lucky Gemstone Focus**: ${chart?.details?.luckyGemstone ?: "Yellow Sapphire / Emerald"}.
+                • **Lucky Direction**: ${chart?.details?.luckyDirection ?: "North / East"}.
+                """.trimIndent()
+            }
+
+            // 9. Health / Wellness / Mind / Stress
+            qLower.contains("health") || qLower.contains("wellness") || qLower.contains("posture") || qLower.contains("back") || qLower.contains("vitality") || qLower.contains("sick") || qLower.contains("doctor") || qLower.contains("stress") || qLower.contains("anxiety") || qLower.contains("mind") -> {
+                val healthTimeline = calculateHealthTimelineText(chart, currentYear)
+                val healthSuggList = getHealthSuggestions(chart).mapIndexed { idx, item -> "${idx + 1}. $item" }.joinToString("\n")
+
+                """
+                🩺 **Comprehensive Health & Vitality Forecast for $name**
+
+                🪐 **Specific Chart Analysis for Your Query ("$qTrimmed")**:
+                • **1st House (Lagna & Physical Body)**: **$lagna Ascendant**, Lord ${getLordPlacementStr(chart, 1)}. Occupants: ${getHousePlanetsStr(chart, 1)}.
+                • **6th House (Health & Immunity)**: House 6 is **${chart?.houseSignMap?.get(6)?.englishName}**, Lord ${getLordPlacementStr(chart, 6)}. Occupants: ${getHousePlanetsStr(chart, 6)}.
+                • **Moon Sign Mental Peace**: Moon in **$rashi** ($nakshatra Nakshatra, Ruled by $nakshatraLord).
+                • **Saturn Sade Sati Phase**: **${chart?.doshaReport?.sadeSatiPhase ?: "None"}**.
+                • **Active Mahadasha**: Running **$dasha Mahadasha** ($dashaStart – $dashaEnd).
+
+                📅 **Wellness Projections for $name**:
+                $healthTimeline
+
+                💡 **Actionable Wellness Suggestions**:
+                $healthSuggList
+
+                ✨ **Daily Mantra**: Recite 'Mahamrityunjaya Mantra' 108 times for health protection.
+                """.trimIndent()
+            }
+
+            // 10. Personality / Strengths / Mindset
+            qLower.contains("personality") || qLower.contains("trait") || qLower.contains("strength") || qLower.contains("nature") || qLower.contains("character") || qLower.contains("who am i") -> """
+                👤 **Personality, Core Strengths & Destiny Profile for $name**
+
+                🪐 **Specific Chart Analysis for Your Query ("$qTrimmed")**:
+                • **Ascendant (Lagna)**: **$lagna** ($lagnaSanskrit - $lagnaElement element). Lord: ${getLordPlacementStr(chart, 1)}. Occupants: ${getHousePlanetsStr(chart, 1)}.
+                • **Moon Sign (Emotional Mind)**: **$rashi** ($rashiSanskrit). Nakshatra: **$nakshatra** (Pada ${chart?.nakshatraPada ?: 1}, Ruled by $nakshatraLord).
+                • **Sun Sign**: **${chart?.sunSign?.englishName}**.
+                • **Vedic Attributes**: Tatva: **${chart?.details?.tatva}** | Gana: **${chart?.details?.gana}** | Nadi: **${chart?.details?.nadi}** | Varna: **${chart?.details?.varna}**.
+                • **Active Mahadasha**: **$dasha Mahadasha** ($dashaStart – $dashaEnd).
+
+                💡 **Core Strengths & Guidance for $name**:
+                1. **Leadership & Willpower**: Leverage your **$lagna Ascendant** traits (${chart?.ascendant?.traits}) to lead projects.
+                2. **Intuitive Vision**: Trust your inner instincts shaped by Moon in **$rashi** ($nakshatra Nakshatra).
+
+                ✨ **Auspicious Elements**:
+                • **Auspicious Colors**: ${chart?.details?.luckyColors ?: "Gold, Royal Blue, & White"}.
+                • **Personal Deity**: ${chart?.details?.ishtaDevata ?: "Lord Vishnu / Lord Shiva"}.
             """.trimIndent()
 
-            qLower.contains("wealth") || qLower.contains("money") || qLower.contains("finance") || qLower.contains("investment") || qLower.contains("savings") || qLower.contains("property") -> """
-                💰 **On-Device Wealth & Financial Prosperity Calculation for $name**
+            // 11. General Custom Query (Directly answers any specific user query)
+            else -> {
+                val genSeed = kotlin.math.abs((name + qTrimmed).hashCode()) % 3
+                val genStart = currentYear + genSeed
+                """
+                🔮 **Comprehensive Vedic Astrological Consultation for $name**
 
-                🪐 **Chart Analysis for Your Question ("$question")**:
-                • **2nd House (Wealth) & 11th House (Gains)**: 2nd House Lord **$secondLord** in $lagna Lagna favors disciplined investments.
-                • **Mahadasha Impact**: Under **$dasha Mahadasha**, past investments transition into steady financial returns.
+                🪐 **Specific Chart Placements for Your Query ("$qTrimmed")**:
+                • **Ascendant (Lagna)**: **$lagna** ($lagnaSanskrit), governed by ${getLordPlacementStr(chart, 1)}. Occupants in House 1: ${getHousePlanetsStr(chart, 1)}.
+                • **Moon Sign (Rashi)**: **$rashi** ($rashiSanskrit), Nakshatra **$nakshatra** (Pada ${chart?.nakshatraPada ?: 1}, Lord: $nakshatraLord).
+                • **House Lords**: 1st Lord ${getLordPlacementStr(chart, 1)}, 5th Lord ${getLordPlacementStr(chart, 5)}, 7th Lord ${getLordPlacementStr(chart, 7)}, and 10th Lord ${getLordPlacementStr(chart, 10)}.
+                • **Key Placements**: ${chart?.planetPositions?.take(4)?.joinToString("; ") { "${it.planet.nameSa} in H${it.houseNumber} (${it.rashi.englishName})" }}.
+                • **Active Mahadasha**: **$dasha Mahadasha** ($dashaStart – $dashaEnd) with **$antardasha**.
 
-                📅 **Financial Growth Projection**:
-                • **${currentYear}**: Debt reduction and emergency liquidity building.
-                • **${currentYear + 1}–${currentYear + 2} ⭐⭐⭐⭐⭐**: Accelerated income through primary work and asset appreciation.
+                📅 **Multi-Year Forecast & Planetary Direction for $name**:
+                • **$genStart – ${genStart + 1} ⭐⭐⭐⭐⭐**: Favorable transit window where planetary energies align regarding "$qTrimmed".
+                • **${genStart + 2} – ${genStart + 4}**: Phase of stability, goal fulfillment, and emotional clarity.
 
-                ✨ **Wealth Remedies**: Recite 'Mahalakshmi Ashtakam' on Fridays. Lucky Gemstone: ${chart?.details?.luckyGemstone ?: "Yellow Sapphire"}.
-            """.trimIndent()
+                💡 **Actionable Astrological Suggestions**:
+                1. Channel your **$lagna Ascendant** strengths toward structured goals.
+                2. Initiate key endeavors during favorable Moon transits.
 
-            qLower.contains("health") || qLower.contains("wellness") || qLower.contains("posture") || qLower.contains("back") || qLower.contains("vitality") -> """
-                🩺 **On-Device Health & Vitality Calculation for $name**
-
-                🪐 **Chart Analysis for Your Question ("$question")**:
-                • **Lagna ($lagna)**: Provides robust physical recovery and natural immunity.
-                • **Moon Sign ($rashi)**: Emphasizes sleep quality, hydration, and mental calm.
-                • **Active Dasha**: **$dasha Mahadasha** advises posture care and daily light exercise.
-
-                💡 **Actionable Guidance**:
-                1. Practice 15 minutes of Pranayama and gentle stretching daily.
-                2. Recite 'Mahamrityunjaya Mantra' 108 times for health protection.
-            """.trimIndent()
-
-            else -> """
-                🔮 **On-Device Vedic Astrological Analysis for $name**
-
-                🪐 **Calculated Chart Response for Question**:
-                *"$question"*
-
-                • **Ascendant & Moon**: **$lagna Lagna** with Moon in **$rashi** ($nakshatra Nakshatra, Pada ${chart?.nakshatraPada ?: 1}).
-                • **Active Dasha**: **$dasha Mahadasha** (${chart?.currentMahadasha?.startDate ?: currentYear.toString()} – ${chart?.currentMahadasha?.endDate ?: (currentYear + 8).toString()}).
-                • **Key Planetary Ruling Lords**: 1st Lord **${chart?.houseSignMap?.get(1)?.rulingPlanet ?: "Mars"}**, 10th Lord **$tenthLord**, 7th Lord **$seventhLord**.
-
-                📅 **Forecast & Direction**:
-                • The planetary alignments over the next 12 to 24 months support progressive growth, mental clarity, and accomplishment of key goals.
-                • Stay focused on your core talents and trust the cosmic timing under $dasha Mahadasha.
-
-                ✨ **Vedic Alignment**:
-                • **Daily Mantra**: Recite 'Om Namah Shivaya' 108 times.
-                • **Lucky Colors**: ${chart?.details?.luckyColors ?: "Gold, Royal Blue, White"}.
-                • **Ishta Devata**: ${chart?.details?.ishtaDevata ?: "Lord Vishnu / Lord Shiva"}.
-            """.trimIndent()
+                ✨ **Auspicious Alignments & Positive Suggestions**:
+                • **Auspicious Colors**: ${chart?.details?.luckyColors ?: "Gold, Royal Blue, & Crisp White"}.
+                • **Personal Deity**: ${chart?.details?.ishtaDevata ?: "Lord Vishnu / Lord Shiva"}.
+                """.trimIndent()
+            }
         }
+
+        if (partnerChart != null) {
+            val partnerSection = """
+                
+                
+                💑 **Partner Dual Kundali Note (${name} & ${partnerChart.name})**:
+                • **Partner Lagna & Moon**: ${partnerChart.name} is born with **${partnerChart.ascendant.englishName} Ascendant** and Moon in **${partnerChart.moonRashi.englishName}** (${partnerChart.nakshatra} Nakshatra).
+                • **Combined Synergies**: The alignment between $name ($dasha Mahadasha) and ${partnerChart.name} (${partnerChart.currentMahadasha.planet.nameSa} Mahadasha) provides mutual emotional stability and joint growth in this area.
+            """.trimIndent()
+            return mainAnswer + partnerSection
+        }
+
+        return mainAnswer
     }
 }

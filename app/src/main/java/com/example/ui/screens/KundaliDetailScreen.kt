@@ -503,7 +503,7 @@ fun KundaliDetailScreen(
                         Icon(imageVector = Icons.Default.Warning, contentDescription = "Doshas", tint = Color(0xFFFFD700), modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Dosha Analysis & Remedies",
+                            text = "Dosha Analysis & Suggestions",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -519,7 +519,7 @@ fun KundaliDetailScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = "Vedic Remedies & Mantras:",
+                        text = "Astrological Suggestions & Guidance:",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
