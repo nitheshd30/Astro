@@ -269,7 +269,7 @@ fun SavedProfilesScreen(
                             },
                             onShare = {
                                 viewModel.setActiveProfile(profile)
-                                viewModel.shareCurrentKundali(context, shareAsImage = true)
+                                viewModel.shareCurrentKundaliPdf(context)
                             },
                             onDelete = { viewModel.deleteProfile(profile) }
                         )

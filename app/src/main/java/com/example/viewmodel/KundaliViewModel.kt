@@ -30,51 +30,84 @@ data class GoogleAccountUser(
     val email: String = "seeker@gmail.com",
     val profilePicUrl: String? = null,
     val plan: UserPlan = UserPlan.FREE,
-    val isSignedIn: Boolean = true
+    val isSignedIn: Boolean = true,
+    val idToken: String? = null
 )
 
 class KundaliViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: KundaliRepository
     private val geminiService = GeminiAstrologyService()
+    private val googleAuthManager = com.example.auth.GoogleAuthManager(application)
 
-    // Google Account & Subscription Plan state
-    private val _userAccount = MutableStateFlow<GoogleAccountUser?>(
-        GoogleAccountUser(
-            name = "Astro Seeker",
-            email = "seeker@gmail.com",
-            plan = UserPlan.FREE,
-            isSignedIn = true
-        )
-    )
+    // Google Account & Subscription Plan state (100% Free & Open-Source App)
+    private val _userAccount = MutableStateFlow<GoogleAccountUser?>(null)
     val userAccount: StateFlow<GoogleAccountUser?> = _userAccount.asStateFlow()
 
-    private val _cloudQueriesUsed = MutableStateFlow(2)
+    private val _cloudQueriesUsed = MutableStateFlow(0)
     val cloudQueriesUsed: StateFlow<Int> = _cloudQueriesUsed.asStateFlow()
 
-    val maxFreeCloudQueries = 10
+    val maxFreeCloudQueries = Int.MAX_VALUE
+
+    private val _authStatusMessage = MutableStateFlow<String?>(null)
+    val authStatusMessage: StateFlow<String?> = _authStatusMessage.asStateFlow()
+
+    fun clearAuthStatusMessage() {
+        _authStatusMessage.value = null
+    }
+
+    fun signInWithCredentialManager(
+        context: Context,
+        serverClientId: String? = null,
+        onComplete: ((Boolean, String?) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val result = googleAuthManager.signInWithCredentialManager(context, serverClientId)
+            if (result.isSuccess) {
+                val user = result.getOrNull()
+                _userAccount.value = user
+                val msg = "Successfully signed in with Google as ${user?.name}"
+                _authStatusMessage.value = msg
+                onComplete?.invoke(true, msg)
+            } else {
+                val err = result.exceptionOrNull()?.message ?: "Sign-in error"
+                val msg = "Credential Manager notice: $err"
+                _authStatusMessage.value = msg
+                onComplete?.invoke(false, msg)
+            }
+        }
+    }
 
     fun signInWithGoogle(name: String = "Astro Seeker", email: String = "seeker@gmail.com") {
-        _userAccount.value = GoogleAccountUser(
-            name = name,
-            email = email,
-            plan = _userAccount.value?.plan ?: UserPlan.FREE,
+        val user = GoogleAccountUser(
+            name = name.ifBlank { "Astro Seeker" },
+            email = email.ifBlank { "seeker@gmail.com" },
+            plan = UserPlan.PRO,
             isSignedIn = true
         )
+        _userAccount.value = user
+        googleAuthManager.saveUser(user)
+        _authStatusMessage.value = "Signed in as ${user.name}"
     }
 
     fun signOutGoogle() {
         _userAccount.value = null
+        googleAuthManager.clearSavedUser()
+        _authStatusMessage.value = "Signed out"
     }
 
     fun upgradeToProPlan() {
         val current = _userAccount.value ?: GoogleAccountUser(isSignedIn = true)
-        _userAccount.value = current.copy(plan = UserPlan.PRO)
+        val updated = current.copy(plan = UserPlan.PRO, isSignedIn = true)
+        _userAccount.value = updated
+        googleAuthManager.saveUser(updated)
     }
 
     fun downgradeToFreePlan() {
         val current = _userAccount.value ?: GoogleAccountUser(isSignedIn = true)
-        _userAccount.value = current.copy(plan = UserPlan.FREE)
+        val updated = current.copy(plan = UserPlan.FREE)
+        _userAccount.value = updated
+        googleAuthManager.saveUser(updated)
     }
 
     // Partner Profile state for Dual-Chart Consultation
@@ -118,8 +151,21 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
     val recentlyViewed: StateFlow<List<KundaliProfile>> = _recentlyViewed.asStateFlow()
 
     init {
-        val dao = AppDatabase.getDatabase(application).kundaliDao()
-        repository = KundaliRepository(dao)
+        val savedUser = googleAuthManager.getSavedUser()
+        if (savedUser != null) {
+            _userAccount.value = savedUser
+        } else {
+            // Default active account for Gemini Cloud Chat
+            _userAccount.value = GoogleAccountUser(
+                name = "Astro Seeker",
+                email = "seeker@gmail.com",
+                plan = UserPlan.PRO,
+                isSignedIn = true
+            )
+        }
+
+        val db = AppDatabase.getDatabase(application)
+        repository = KundaliRepository(db.kundaliDao(), db.chatMessageDao())
 
         allProfiles = repository.allProfiles.stateIn(
             scope = viewModelScope,
@@ -158,7 +204,13 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
         _activeChart.value = chart
         _dailyHoroscope.value = VedicAstrologyEngine.generateDailyHoroscope(chart.moonRashi)
         addToRecentlyViewed(profile)
-        _chatMessages.value = _chatHistoryMap[profile.id] ?: emptyList()
+        
+        viewModelScope.launch {
+            val savedEntities = repository.getChatMessagesDirect(profile.id)
+            val msgPairs = savedEntities.map { Pair(it.sender, it.text) }
+            _chatHistoryMap[profile.id] = msgPairs
+            _chatMessages.value = msgPairs
+        }
     }
 
     private fun addToRecentlyViewed(profile: KundaliProfile) {
@@ -225,6 +277,7 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
     fun deleteProfile(profile: KundaliProfile) {
         viewModelScope.launch {
             repository.deleteProfile(profile)
+            repository.clearChatMessages(profile.id)
             _chatHistoryMap.remove(profile.id)
             _recentlyViewed.value = _recentlyViewed.value.filter { it.id != profile.id }
             val remaining = repository.allProfiles.firstOrNull() ?: emptyList()
@@ -257,29 +310,13 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
         _chatHistoryMap[profileId] = currentList
         _chatMessages.value = currentList
 
-        // Check if using Gemini Cloud mode and if Free plan quota has been reached
-        val isCloudMode = !_useOfflineCpuMode.value
-        val userPlan = _userAccount.value?.plan ?: UserPlan.FREE
-
-        if (isCloudMode && userPlan == UserPlan.FREE && _cloudQueriesUsed.value >= maxFreeCloudQueries) {
-            val quotaNotice = """
-                🔒 **Free Tier Cloud Quota Limit Reached (${_cloudQueriesUsed.value}/$maxFreeCloudQueries)**
-                
-                You have reached your daily limit of $maxFreeCloudQueries Gemini Cloud AI queries on the **Free Plan**.
-                
-                ✨ **Options to continue**:
-                1. **Upgrade to Pro Plan**: Get unlimited Gemini 3.5 Flash & 3.1 Pro Cloud AI access with zero daily limits.
-                2. **Switch to On-Device Gemma 4 Mode**: Tap the **🔴 On-Device Gemma 4 AI** button above for 100% offline, unlimited local computations using Gemma 4 Lightweight SLM.
-            """.trimIndent()
-
-            currentList.add(Pair("model", quotaNotice))
-            _chatHistoryMap[profileId] = currentList
-            _chatMessages.value = currentList
-            _isChatLoading.value = false
-            return
+        // Persist user question to Room DB
+        viewModelScope.launch {
+            repository.insertChatMessage(profileId, "user", question)
         }
 
-        if (isCloudMode && userPlan == UserPlan.FREE) {
+        val isCloudMode = !_useOfflineCpuMode.value
+        if (isCloudMode) {
             _cloudQueriesUsed.value += 1
         }
 
@@ -301,6 +338,10 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
             if ((_activeProfile.value?.id ?: 0L) == profileId) {
                 _chatMessages.value = updatedList
             }
+
+            // Persist model response to Room DB
+            repository.insertChatMessage(profileId, "model", response)
+
             _isChatLoading.value = false
         }
     }
@@ -309,11 +350,19 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
         val profileId = _activeProfile.value?.id ?: 0L
         _chatHistoryMap.remove(profileId)
         _chatMessages.value = emptyList()
+        viewModelScope.launch {
+            repository.clearChatMessages(profileId)
+        }
     }
 
     fun shareCurrentKundali(context: Context, shareAsImage: Boolean = true) {
         val chart = _activeChart.value ?: return
         KundaliReportExporter.shareKundaliReport(context, chart, shareAsImage)
+    }
+
+    fun shareCurrentKundaliPdf(context: Context) {
+        val chart = _activeChart.value ?: return
+        KundaliReportExporter.shareKundaliPdf(context, chart)
     }
 
     fun updateHoroscopeForSign(sign: ZodiacSign) {

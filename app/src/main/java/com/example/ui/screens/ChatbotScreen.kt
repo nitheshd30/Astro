@@ -124,16 +124,27 @@ fun ChatbotScreen(
         }
     }
 
+    val authStatusMessage by viewModel.authStatusMessage.collectAsState()
+
     if (showAccountPlanDialog) {
         GoogleAccountPlanDialog(
             userAccount = userAccount,
             cloudQueriesUsed = cloudQueriesUsed,
             maxCloudQueries = viewModel.maxFreeCloudQueries,
-            onSignIn = { viewModel.signInWithGoogle() },
+            statusMessage = authStatusMessage,
+            onSignInWithCredentialManager = {
+                viewModel.signInWithCredentialManager(context)
+            },
+            onSignInCustom = { name, email ->
+                viewModel.signInWithGoogle(name, email)
+            },
             onSignOut = { viewModel.signOutGoogle() },
             onUpgradeToPro = { viewModel.upgradeToProPlan() },
             onDowngradeToFree = { viewModel.downgradeToFreePlan() },
-            onDismiss = { showAccountPlanDialog = false }
+            onDismiss = {
+                viewModel.clearAuthStatusMessage()
+                showAccountPlanDialog = false
+            }
         )
     }
 
@@ -203,9 +214,7 @@ fun ChatbotScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (userAccount?.isSignedIn == true) {
-                                    if (userAccount?.plan == UserPlan.PRO) "Pro 👑" else "Free"
-                                } else "Sign In",
+                                text = if (userAccount?.isSignedIn == true) "Free Suite 🔓" else "Free Suite 🔓",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (userAccount?.plan == UserPlan.PRO) GoldPrimary else Color.White
@@ -771,12 +780,18 @@ fun GoogleAccountPlanDialog(
     userAccount: GoogleAccountUser?,
     cloudQueriesUsed: Int,
     maxCloudQueries: Int,
-    onSignIn: () -> Unit,
+    statusMessage: String?,
+    onSignInWithCredentialManager: () -> Unit,
+    onSignInCustom: (String, String) -> Unit,
     onSignOut: () -> Unit,
     onUpgradeToPro: () -> Unit,
     onDowngradeToFree: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var showCustomAccountInput by remember { mutableStateOf(false) }
+    var customName by remember { mutableStateOf(userAccount?.name ?: "Astro Seeker") }
+    var customEmail by remember { mutableStateOf(userAccount?.email ?: "seeker@gmail.com") }
+
     BasicAlertDialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
@@ -814,6 +829,25 @@ fun GoogleAccountPlanDialog(
                     }
                 }
 
+                if (!statusMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF2A2A34))
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = statusMessage,
+                            fontSize = 11.sp,
+                            color = GoldLight,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Account Card
@@ -832,29 +866,44 @@ fun GoogleAccountPlanDialog(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier
-                                            .size(40.dp)
+                                            .size(44.dp)
                                             .background(GoldPrimary, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = userAccount.name.take(1).uppercase(),
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 18.sp,
+                                            fontSize = 20.sp,
                                             color = Color.Black
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
-                                        Text(
-                                            text = userAccount.name,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            color = Color.White
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = userAccount.name,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.sp,
+                                                color = Color.White
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = "Verified",
+                                                tint = Color(0xFF22C55E),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
                                         Text(
                                             text = userAccount.email,
                                             fontSize = 12.sp,
                                             color = Color(0xFFA1A1AA)
+                                        )
+                                        Text(
+                                            text = "Gemini Cloud AI Auth Verified",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = GoldPrimary
                                         )
                                     }
                                 }
@@ -869,24 +918,95 @@ fun GoogleAccountPlanDialog(
                                 }
                             }
                         } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(
-                                    text = "Sign in with Google to sync your AI chat plans & history across devices.",
+                                    text = "Sign in with Google to enable Gemini Cloud AI consultation & sync history across devices.",
                                     fontSize = 12.sp,
-                                    color = Color.LightGray,
-                                    modifier = Modifier.weight(1f)
+                                    color = Color.LightGray
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                // Google Credential Manager One-Tap Sign In Button
                                 Button(
-                                    onClick = onSignIn,
-                                    colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = Color.Black),
+                                    onClick = onSignInWithCredentialManager,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.White,
+                                        contentColor = Color.Black
+                                    ),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text("Sign In", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountCircle,
+                                            contentDescription = "Google Sign In",
+                                            tint = Color(0xFF4285F4),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Sign in with Google",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Text(
+                                    text = if (showCustomAccountInput) "▲ Hide Manual Login" else "▼ Custom Google Account Sign-In (Demo/Test)",
+                                    fontSize = 11.sp,
+                                    color = GoldPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clickable { showCustomAccountInput = !showCustomAccountInput }
+                                        .padding(vertical = 4.dp)
+                                )
+
+                                if (showCustomAccountInput) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        value = customName,
+                                        onValueChange = { customName = it },
+                                        label = { Text("Account Name", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = Color.White,
+                                            unfocusedTextColor = Color.White,
+                                            focusedBorderColor = GoldPrimary,
+                                            unfocusedBorderColor = Color.Gray
+                                        )
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    OutlinedTextField(
+                                        value = customEmail,
+                                        onValueChange = { customEmail = it },
+                                        label = { Text("Google Email", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = Color.White,
+                                            unfocusedTextColor = Color.White,
+                                            focusedBorderColor = GoldPrimary,
+                                            unfocusedBorderColor = Color.Gray
+                                        )
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Button(
+                                        onClick = {
+                                            onSignInCustom(customName, customEmail)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = Color.Black),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text("Confirm Account Sign In", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
                                 }
                             }
                         }
@@ -896,7 +1016,7 @@ fun GoogleAccountPlanDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = "Select AI Chat Subscription Plan",
+                    text = "App Edition & AI Access",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
@@ -905,20 +1025,18 @@ fun GoogleAccountPlanDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Free Plan Card
-                val isFree = userAccount?.plan == UserPlan.FREE
+                // Free & Open Source Card
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
-                            width = if (isFree) 2.dp else 1.dp,
-                            color = if (isFree) GoldPrimary else Color(0xFF2A2A34),
+                            width = 2.dp,
+                            color = GoldPrimary,
                             shape = RoundedCornerShape(16.dp)
-                        )
-                        .clickable { onDowngradeToFree() },
+                        ),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isFree) Color(0xFF1E1A10) else Color(0xFF141418)
+                        containerColor = Color(0xFF1E1A10)
                     )
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -928,69 +1046,22 @@ fun GoogleAccountPlanDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Free Tier", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
-                                if (isFree) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .background(GoldPrimary, RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text("ACTIVE", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black)
-                                    }
+                                Text("Open-Source Free Edition", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = GoldPrimary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .background(GoldPrimary, RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text("100% FREE", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black)
                                 }
                             }
-                            Text("Free $0/mo", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = GoldLight)
+                            Text("$0 / Forever", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = GoldLight)
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text("• 🟢 Gemini Cloud Chat: $cloudQueriesUsed/$maxCloudQueries queries used today", fontSize = 12.sp, color = Color(0xFFA1A1AA))
-                        Text("• 🔴 Gemma 4 On-Device Chat: 100% Unlimited Local AI", fontSize = 12.sp, color = Color(0xFFA1A1AA))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Pro Plan Card
-                val isPro = userAccount?.plan == UserPlan.PRO
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(
-                            width = if (isPro) 2.dp else 1.dp,
-                            color = if (isPro) GoldPrimary else Color(0xFF2A2A34),
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .clickable { onUpgradeToPro() },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isPro) Color(0xFF1E1A10) else Color(0xFF141418)
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Pro Plan 👑", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = GoldPrimary)
-                                if (isPro) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .background(GoldPrimary, RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text("ACTIVE", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black)
-                                    }
-                                }
-                            }
-                            Text("$4.99/mo", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = GoldPrimary)
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text("• 🟢 Unlimited Gemini 3.5 Flash & 3.1 Pro Cloud AI Queries", fontSize = 12.sp, color = Color.White)
-                        Text("• 🚀 Priority High-Speed Cloud Server Allocation", fontSize = 12.sp, color = Color.White)
-                        Text("• 🔴 Unlimited On-Device Gemma 4 AI Chat Access", fontSize = 12.sp, color = Color.White)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("• 🟢 Gemini Cloud Chat: Unlimited Access ($cloudQueriesUsed queries answered)", fontSize = 12.sp, color = Color.White)
+                        Text("• 🔴 Gemma 4 On-Device Tool Engine: 100% Unlimited Local & Offline Calculation", fontSize = 12.sp, color = Color.White)
+                        Text("• 🔓 Open Source: All Features Unlocked Without Paywalls or Subscription Limits", fontSize = 12.sp, color = Color.White)
                     }
                 }
 

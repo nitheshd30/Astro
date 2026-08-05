@@ -20,10 +20,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.runtime.remember
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,6 +72,11 @@ fun KundaliDetailScreen(
 
     val currentChart = chart!!
     val currentProfile = profile!!
+    val dailyHoroscopeState by viewModel.dailyHoroscope.collectAsState()
+    val horoscope = dailyHoroscopeState ?: remember(currentChart.moonRashi) {
+        com.example.astrology.VedicAstrologyEngine.generateDailyHoroscope(currentChart.moonRashi)
+    }
+    var showShareMenu by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -89,53 +102,197 @@ fun KundaliDetailScreen(
                         IconButton(onClick = onBack) {
                             Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.primary)
                         }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "${currentChart.name}'s Kundali",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = currentChart.birthDetailsFormatted,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = "${currentChart.name}'s Kundali",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = currentChart.birthDetailsFormatted,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Box {
+                        IconButton(onClick = { showShareMenu = true }) {
+                            Icon(imageVector = Icons.Default.Share, contentDescription = "Share Options", tint = MaterialTheme.colorScheme.primary)
+                        }
+                        DropdownMenu(
+                            expanded = showShareMenu,
+                            onDismissRequest = { showShareMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("📄 Share Full Kundali (PDF)") },
+                                leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                onClick = {
+                                    showShareMenu = false
+                                    viewModel.shareCurrentKundaliPdf(context)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🖼️ Share Image Chart") },
+                                leadingIcon = { Icon(Icons.Default.PictureInPicture, contentDescription = null) },
+                                onClick = {
+                                    showShareMenu = false
+                                    viewModel.shareCurrentKundali(context, shareAsImage = true)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("📝 Share Text Summary") },
+                                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                                onClick = {
+                                    showShareMenu = false
+                                    viewModel.shareCurrentKundali(context, shareAsImage = false)
+                                }
+                            )
+                        }
                     }
                 }
-
-                IconButton(onClick = { viewModel.shareCurrentKundali(context, shareAsImage = true) }) {
-                    Icon(imageVector = Icons.Default.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.primary)
-                }
             }
-        }
 
-        // Action Row
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = onAskAI,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
+            // Action Row
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.Chat, contentDescription = "Ask AI", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Ask AI Astrologer", fontSize = 13.sp)
-                }
+                    Button(
+                        onClick = { viewModel.shareCurrentKundaliPdf(context) },
+                        modifier = Modifier.weight(1.2f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Description, contentDescription = "Share PDF", modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Share PDF Report", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
 
-                if (!currentProfile.isPrimary) {
                     OutlinedButton(
-                        onClick = { viewModel.setPrimaryProfile(currentProfile.id) },
+                        onClick = onAskAI,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(imageVector = Icons.Default.Star, contentDescription = "Set Primary", modifier = Modifier.size(16.dp))
+                        Icon(imageVector = Icons.AutoMirrored.Filled.Chat, contentDescription = "Ask AI", modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Set as Self", fontSize = 13.sp)
+                        Text("Ask AI", fontSize = 13.sp)
+                    }
+
+                    if (!currentProfile.isPrimary) {
+                        OutlinedButton(
+                            onClick = { viewModel.setPrimaryProfile(currentProfile.id) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Star, contentDescription = "Set Primary", modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Set Self", fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+
+        // Daily Horoscope Card for Selected Kundali
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = "Daily Horoscope",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Daily Horoscope for ${currentChart.name}",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "${currentChart.moonRashi.symbol} ${currentChart.moonRashi.englishName}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = horoscope.overallSummary,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+                                .padding(8.dp)
+                        ) {
+                            Column {
+                                Text("💼 Career", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(horoscope.careerHoroscope, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+                                .padding(8.dp)
+                        ) {
+                            Column {
+                                Text("💖 Love", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(horoscope.loveHoroscope, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Lucky No: ${horoscope.luckyNumber} • Color: ${horoscope.luckyColor}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Mood: ${horoscope.mood}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

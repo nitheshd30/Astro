@@ -6,12 +6,13 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [KundaliProfile::class],
-    version = 1,
+    entities = [KundaliProfile::class, ChatMessageEntity::class],
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun kundaliDao(): KundaliDao
+    abstract fun chatMessageDao(): ChatMessageDao
 
     companion object {
         @Volatile

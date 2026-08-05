@@ -335,11 +335,11 @@ fun HomeScreen(
                             }
 
                             IconButton(
-                                onClick = { viewModel.shareCurrentKundali(context, shareAsImage = true) }
+                                onClick = { viewModel.shareCurrentKundaliPdf(context) }
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Share,
-                                    contentDescription = "Share Kundali",
+                                    contentDescription = "Share Kundali PDF",
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
