@@ -1,0 +1,6 @@
+{
+  "name": "AstroKundali AI",
+  "description": "Generate free Vedic Kundali birth charts, daily horoscopes, planetary transits, export reports, and ask AI astrologer chatbot.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
