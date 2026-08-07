@@ -119,21 +119,23 @@ class GeminiAstrologyService {
                 val contentsArray = JSONArray()
 
                 // Sanitize previous history to ensure alternating user/model turns
-                var expectedRole = "user"
+                var lastRole: String? = null
                 for ((sender, text) in previousMessages) {
+                    if (text.isBlank()) continue
                     val role = if (sender == "user") "user" else "model"
-                    if (role == expectedRole && text.isNotBlank()) {
+                    if (role != lastRole) {
                         val turnObj = JSONObject()
                         val turnParts = JSONArray()
                         turnParts.put(JSONObject().put("text", text))
                         turnObj.put("role", role)
                         turnObj.put("parts", turnParts)
                         contentsArray.put(turnObj)
-                        expectedRole = if (expectedRole == "user") "model" else "user"
+                        lastRole = role
                     }
                 }
 
-                if (expectedRole == "model" && contentsArray.length() > 0) {
+                // Ensure history ends with 'model' so appending current 'user' question maintains alternating sequence
+                if (lastRole == "user" && contentsArray.length() > 0) {
                     contentsArray.remove(contentsArray.length() - 1)
                 }
 
@@ -156,8 +158,7 @@ class GeminiAstrologyService {
 
                 val requestBody = jsonPayload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                 
-                // Try gemini-1.5-flash first, then gemini-2.0-flash, then gemini-1.5-pro
-                val modelsToTry = listOf("gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro")
+                val modelsToTry = listOf("gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro")
                 for (modelName in modelsToTry) {
                     try {
                         val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
@@ -524,13 +525,17 @@ class GeminiAstrologyService {
         return """
             🛡️ **Dosha Analysis & Astrological Suggestions Report for ${chart.name}**
 
-            • **Manglik Dosha Assessment**: ${if (dosha.hasManglikDosha) "Present (${dosha.manglikSeverity} Intensity)" else "Absent (Favorable Lagna Balance)"}
-            • **Manglik Detailed Analysis**: ${dosha.manglikDetails}
+            🔥 **Manglik / Kuja Dosha Assessment**: ${if (dosha.hasManglikDosha) "Present (${dosha.manglikSeverity})" else "Absent (Favorable Lagna Balance)"}
+            • **Manglik Details**: ${dosha.manglikDetails}
+            • **In-Depth Manglik Analysis**: ${dosha.manglikAnalysis}
 
-            • **Sade Sati Saturn Phase**: **${dosha.sadeSatiPhase}**
+            ⏳ **Dosha Completion Timeline & Maturation**:
+            ${dosha.doshaCompletionTime}
+
+            🪐 **Sade Sati Saturn Phase**: **${dosha.sadeSatiPhase}**
             • **Sade Sati In-Depth Overview**: ${dosha.sadeSatiDetails}
 
-            • **Kaal Sarp Yoga Status**: ${if (dosha.hasKaalSarpDosha) "Active (${dosha.kaalSarpType})" else "Absent — Planetary axis is clear"}
+            🐍 **Kaal Sarp Yoga Status**: ${if (dosha.hasKaalSarpDosha) "Active (${dosha.kaalSarpType})" else "Absent — Planetary axis is clear"}
 
             💡 **Actionable Astrological Suggestions & Practical Guidance**:
             $suggestionsList
@@ -582,8 +587,8 @@ class GeminiAstrologyService {
         val h7 = chart.houseSignMap[7] ?: ZodiacSign.LIBRA
         val lord7 = h7.rulingPlanet
         val dashaPlanet = chart.currentMahadasha.planet.nameSa
-        val seed = kotlin.math.abs((chart.name + h7.englishName + "marriage").hashCode())
-        val offset = seed % 3
+        val lordPlanetEnum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lord7, ignoreCase = true) || it.nameSa.equals(lord7, ignoreCase = true) }
+        val offset = (lordPlanetEnum?.ordinal ?: 0) % 3
         val startYr = currentYear + offset
         val endYr = startYr + 1
         val consolYr = endYr + 1
@@ -659,8 +664,8 @@ class GeminiAstrologyService {
         val h10 = chart.houseSignMap[10] ?: ZodiacSign.CAPRICORN
         val lord10 = h10.rulingPlanet
         val dashaPlanet = chart.currentMahadasha.planet.nameSa
-        val seed = kotlin.math.abs((chart.name + h10.englishName + "career").hashCode())
-        val offset = seed % 3
+        val lordPlanetEnum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lord10, ignoreCase = true) || it.nameSa.equals(lord10, ignoreCase = true) }
+        val offset = (lordPlanetEnum?.ordinal ?: 0) % 3
         val startYr = currentYear + offset
         val endYr = startYr + 1
         val consolYr = endYr + 2
@@ -711,8 +716,8 @@ class GeminiAstrologyService {
         if (chart == null) return "• **$currentYear – ${currentYear + 1}**: Financial accumulation phase."
         val h2 = chart.houseSignMap[2] ?: ZodiacSign.TAURUS
         val lord2 = h2.rulingPlanet
-        val seed = kotlin.math.abs((chart.name + h2.englishName + "wealth").hashCode())
-        val offset = seed % 3
+        val lordPlanetEnum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lord2, ignoreCase = true) || it.nameSa.equals(lord2, ignoreCase = true) }
+        val offset = (lordPlanetEnum?.ordinal ?: 0) % 3
         val startYr = currentYear + offset
         val endYr = startYr + 1
 
@@ -743,8 +748,9 @@ class GeminiAstrologyService {
     private fun calculateHealthTimelineText(chart: FullKundaliChart?, currentYear: Int): String {
         if (chart == null) return "• **$currentYear**: Vitality maintenance phase."
         val asc = chart.ascendant
-        val seed = kotlin.math.abs((chart.name + asc.englishName + "health").hashCode())
-        val offset = seed % 2
+        val lord1 = asc.rulingPlanet
+        val lordPlanetEnum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lord1, ignoreCase = true) || it.nameSa.equals(lord1, ignoreCase = true) }
+        val offset = (lordPlanetEnum?.ordinal ?: 0) % 2
         val peakYr = currentYear + offset
 
         return """
@@ -814,8 +820,10 @@ class GeminiAstrologyService {
         val mainAnswer = when {
             // 1. Education / Exams / Studies / Competitive Exams / UPSC / Admission
             qLower.contains("exam") || qLower.contains("study") || qLower.contains("education") || qLower.contains("school") || qLower.contains("college") || qLower.contains("upsc") || qLower.contains("admission") || qLower.contains("degree") || qLower.contains("student") -> {
-                val eduSeed = kotlin.math.abs((name + "education").hashCode()) % 3
-                val eduStart = currentYear + eduSeed
+                val lord5 = chart?.houseSignMap?.get(5)?.rulingPlanet ?: "Sun"
+                val lord5Enum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lord5, ignoreCase = true) || it.nameSa.equals(lord5, ignoreCase = true) }
+                val eduOffset = (lord5Enum?.ordinal ?: 0) % 3
+                val eduStart = currentYear + eduOffset
                 """
                 🎓 **Astrological Calculation & Guidance for Education & Exams for $name**
 
@@ -845,8 +853,10 @@ class GeminiAstrologyService {
 
             // 2. Foreign Travel / Abroad / Visa / Immigration / Relocation
             qLower.contains("abroad") || qLower.contains("foreign") || qLower.contains("visa") || qLower.contains("immigration") || qLower.contains("travel") || qLower.contains("relocat") || qLower.contains("settle") || qLower.contains("overseas") -> {
-                val travelSeed = kotlin.math.abs((name + "travel").hashCode()) % 3
-                val travelStart = currentYear + travelSeed
+                val lord9 = chart?.houseSignMap?.get(9)?.rulingPlanet ?: "Jupiter"
+                val lord9Enum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lord9, ignoreCase = true) || it.nameSa.equals(lord9, ignoreCase = true) }
+                val travelOffset = (lord9Enum?.ordinal ?: 0) % 3
+                val travelStart = currentYear + travelOffset
                 """
                 ✈️ **Astrological Calculation for Foreign Travel & Relocation for $name**
 
@@ -873,8 +883,10 @@ class GeminiAstrologyService {
 
             // 3. Property / House / Land / Vehicle / Car Purchase
             qLower.contains("house") || qLower.contains("property") || qLower.contains("flat") || qLower.contains("land") || qLower.contains("car") || qLower.contains("vehicle") || qLower.contains("real estate") || qLower.contains("asset") -> {
-                val propSeed = kotlin.math.abs((name + "property").hashCode()) % 3
-                val propStart = currentYear + propSeed
+                val lord4 = chart?.houseSignMap?.get(4)?.rulingPlanet ?: "Moon"
+                val lord4Enum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lord4, ignoreCase = true) || it.nameSa.equals(lord4, ignoreCase = true) }
+                val propOffset = (lord4Enum?.ordinal ?: 0) % 3
+                val propStart = currentYear + propOffset
                 """
                 🏡 **Astrological Calculation for Property & Assets for $name**
 
@@ -919,8 +931,10 @@ class GeminiAstrologyService {
 
             // 5. Business / Startup / Trade / Partnership
             qLower.contains("business") || qLower.contains("startup") || qLower.contains("partnership") || qLower.contains("trade") || qLower.contains("entrepreneur") || qLower.contains("company") || qLower.contains("client") -> {
-                val bizSeed = kotlin.math.abs((name + "business").hashCode()) % 3
-                val bizStart = currentYear + bizSeed
+                val lord7 = chart?.houseSignMap?.get(7)?.rulingPlanet ?: "Venus"
+                val lord7Enum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lord7, ignoreCase = true) || it.nameSa.equals(lord7, ignoreCase = true) }
+                val bizOffset = (lord7Enum?.ordinal ?: 0) % 3
+                val bizStart = currentYear + bizOffset
                 """
                 🚀 **Astrological Calculation for Business & Entrepreneurship for $name**
 
@@ -1071,8 +1085,10 @@ class GeminiAstrologyService {
 
             // 11. General Custom Query (Directly answers any specific user query)
             else -> {
-                val genSeed = kotlin.math.abs((name + qTrimmed).hashCode()) % 3
-                val genStart = currentYear + genSeed
+                val lord1 = chart?.houseSignMap?.get(1)?.rulingPlanet ?: "Sun"
+                val lord1Enum = VedicPlanet.entries.firstOrNull { it.nameEn.equals(lord1, ignoreCase = true) || it.nameSa.equals(lord1, ignoreCase = true) }
+                val genOffset = (lord1Enum?.ordinal ?: 0) % 3
+                val genStart = currentYear + genOffset
                 """
                 🔮 **Comprehensive Vedic Astrological Consultation for $name**
 

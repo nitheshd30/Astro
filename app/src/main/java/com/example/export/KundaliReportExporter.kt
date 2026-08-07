@@ -55,10 +55,17 @@ object KundaliReportExporter {
         sb.append(" • Current Mahadasha: ${chart.currentMahadasha.planet.nameSa} (${chart.currentMahadasha.startDate} - ${chart.currentMahadasha.endDate})\n")
         sb.append(" • Current Antardasha: ${chart.currentAntardasha}\n\n")
 
-        sb.append("⚠️ DOSHA ANALYSIS:\n")
+        sb.append("⚠️ DOSHA ANALYSIS & TIMELINE:\n")
         sb.append(" • Manglik Dosha: ${if (chart.doshaReport.hasManglikDosha) "Present (${chart.doshaReport.manglikSeverity})" else "None"}\n")
+        if (chart.doshaReport.manglikAnalysis.isNotBlank()) {
+            sb.append("   - Manglik Analysis: ${chart.doshaReport.manglikAnalysis}\n")
+        }
         sb.append(" • Kaal Sarp Yog: ${if (chart.doshaReport.hasKaalSarpDosha) "Present (${chart.doshaReport.kaalSarpType})" else "None"}\n")
-        sb.append(" • Sade Sati Phase: ${chart.doshaReport.sadeSatiPhase}\n\n")
+        sb.append(" • Sade Sati Phase: ${chart.doshaReport.sadeSatiPhase}\n")
+        if (chart.doshaReport.doshaCompletionTime.isNotBlank()) {
+            sb.append("   - Completion Timeline:\n${chart.doshaReport.doshaCompletionTime.prependIndent("     ")}\n")
+        }
+        sb.append("\n")
 
         sb.append("🔮 ASTROLOGICAL OUTLOOK:\n")
         sb.append(" • Personality: ${chart.personalityOverview}\n")

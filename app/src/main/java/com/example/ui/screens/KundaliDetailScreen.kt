@@ -513,8 +513,40 @@ fun KundaliDetailScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     DoshaItem("Manglik Dosha", currentChart.doshaReport.hasManglikDosha, currentChart.doshaReport.manglikDetails)
+                    if (currentChart.doshaReport.manglikAnalysis.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+                                .padding(10.dp)
+                        ) {
+                            Column {
+                                Text("🔥 Manglik Analysis & Neutralization", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(currentChart.doshaReport.manglikAnalysis, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 16.sp)
+                            }
+                        }
+                    }
+
                     DoshaItem("Kaal Sarp Yog", currentChart.doshaReport.hasKaalSarpDosha, currentChart.doshaReport.kaalSarpDetails)
                     DoshaItem("Sade Sati Status", currentChart.doshaReport.sadeSatiPhase != "None", currentChart.doshaReport.sadeSatiDetails)
+
+                    if (currentChart.doshaReport.doshaCompletionTime.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                .padding(10.dp)
+                        ) {
+                            Column {
+                                Text("⏳ Dosha Completion Timeline & Resolution", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(currentChart.doshaReport.doshaCompletionTime, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface, lineHeight = 16.sp)
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 

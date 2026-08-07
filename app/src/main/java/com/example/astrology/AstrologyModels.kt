@@ -87,11 +87,13 @@ data class DoshaReport(
     val hasManglikDosha: Boolean,
     val manglikSeverity: String, // Low, Moderate, High, None
     val manglikDetails: String,
+    val manglikAnalysis: String = "", // Detailed house & planet cancellation/curing analysis
     val hasKaalSarpDosha: Boolean,
     val kaalSarpType: String,
     val kaalSarpDetails: String,
     val sadeSatiPhase: String, // None, Rising Phase, Peak Phase, Setting Phase
     val sadeSatiDetails: String,
+    val doshaCompletionTime: String = "", // Exact age / year when doshas neutralize or complete
     val remedies: List<String>
 )
 

@@ -159,11 +159,29 @@ object VedicAstrologyEngine {
         val currentAntardasha = "${currentMahadasha.planet.nameSa} - ${VedicPlanet.JUPITER.nameSa}"
 
         // 11. Dosha Analysis
-        val marsHouse = planetPositions.firstOrNull { it.planet == VedicPlanet.MARS }?.houseNumber ?: 1
+        val marsPos = planetPositions.firstOrNull { it.planet == VedicPlanet.MARS }
+        val marsHouse = marsPos?.houseNumber ?: 1
         val isManglik = marsHouse in listOf(1, 4, 7, 8, 12)
-        val manglikSeverity = if (isManglik) {
-            if (marsHouse == 7 || marsHouse == 8) "High" else "Moderate"
-        } else "None"
+        val jupiterPos = planetPositions.firstOrNull { it.planet == VedicPlanet.JUPITER }
+        val saturnPos = planetPositions.firstOrNull { it.planet == VedicPlanet.SATURN }
+        
+        // Check Manglik Cancellations (Anshik / Partial / Cancelled)
+        val jupiterAspectsMars = jupiterPos != null && (jupiterPos.houseNumber == marsHouse || posMod(marsHouse - jupiterPos.houseNumber, 12) in listOf(4, 6, 8))
+        val isMarsInOwnOrExaltedSign = marsPos != null && (marsPos.rashi == ZodiacSign.ARIES || marsPos.rashi == ZodiacSign.SCORPIO || marsPos.rashi == ZodiacSign.CAPRICORN)
+        val isAnshikManglik = isManglik && (jupiterAspectsMars || isMarsInOwnOrExaltedSign || marsHouse == 4 || marsHouse == 12)
+
+        val manglikSeverity = when {
+            !isManglik -> "None"
+            isAnshikManglik -> "Anshik (Mild / Cancelled)"
+            marsHouse == 7 || marsHouse == 8 -> "High"
+            else -> "Moderate"
+        }
+
+        val manglikAnalysisText = when {
+            !isManglik -> "Mars is placed in House $marsHouse (${marsPos?.rashi?.englishName ?: "Aries"}). Your Lagna chart is completely free from Kuja/Manglik Dosha, ensuring natural emotional harmony in marriage."
+            isAnshikManglik -> "Mars is in House $marsHouse. However, due to ${if (jupiterAspectsMars) "benefic aspect of Jupiter" else "Mars being in favorable sign (${marsPos?.rashi?.englishName})" }, the intensity is significantly neutralized (Anshik Manglik). Classical rules dictate that Manglik Dosha naturally completion/matures at Age 28 (Year ${profile.dobYear + 28})."
+            else -> "Mars is in House $marsHouse (${marsPos?.rashi?.englishName}). This creates Kuja Dosha affecting marital harmony. The intensity naturally completes/relves after Age 28 (Year ${profile.dobYear + 28}) or through Kumbh Vivah / matching with a Manglik partner."
+        }
 
         val rahuHouse = planetPositions.firstOrNull { it.planet == VedicPlanet.RAHU }?.houseNumber ?: 1
         val ketuHouse = planetPositions.firstOrNull { it.planet == VedicPlanet.KETU }?.houseNumber ?: 7
@@ -180,15 +198,38 @@ object VedicAstrologyEngine {
             else -> Pair("None", "No active Sade Sati phase. Current Saturn transit is supportive.")
         }
 
+        val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+        val age28Year = profile.dobYear + 28
+        val sadeSatiEndYear = currentYear + (if (diffFromMoon == 11) 7 else if (diffFromMoon == 0) 5 else if (diffFromMoon == 1) 2 else 0)
+
+        val completionTimeText = buildString {
+            if (isManglik) {
+                append("• **Manglik Dosha Completion**: Age 28 (Year $age28Year) — Mars energy matures and stabilizes after age 28.\n")
+            } else {
+                append("• **Manglik Status**: Free from Kuja/Manglik Dosha.\n")
+            }
+            if (sadeSatiPhase != "None") {
+                append("• **Sade Sati Phase End**: Approx Year $sadeSatiEndYear — Current $sadeSatiPhase will complete its 7.5-year cycle by $sadeSatiEndYear.\n")
+            }
+            if (isKaalSarp) {
+                append("• **Kaal Sarp Yoga Completion**: Age 33 (Year ${profile.dobYear + 33}) — Rahu-Ketu karmic axis releases after age 33.")
+            }
+            if (!isManglik && sadeSatiPhase == "None" && !isKaalSarp) {
+                append("• **Dosha Status**: No major active doshas. Chart is naturally balanced and clear.")
+            }
+        }.trim()
+
         val doshaReport = DoshaReport(
             hasManglikDosha = isManglik,
             manglikSeverity = manglikSeverity,
-            manglikDetails = if (isManglik) "Mars placed in House $marsHouse. Fasting on Tuesdays and Hanuman Chalisa recitation recommended." else "No significant Manglik Dosha detected in Lagna chart.",
+            manglikDetails = if (isManglik) "Mars placed in House $marsHouse (${marsPos?.rashi?.englishName}). Maturation Age: 28 (Year $age28Year)." else "No significant Manglik Dosha detected in Lagna chart.",
+            manglikAnalysis = manglikAnalysisText,
             hasKaalSarpDosha = isKaalSarp,
             kaalSarpType = if (isKaalSarp) "Anant Kaal Sarp Yog" else "None",
-            kaalSarpDetails = if (isKaalSarp) "Planets positioned along Rahu-Ketu axis. Worshiping Lord Shiva brings peace." else "Planets are well distributed across houses.",
+            kaalSarpDetails = if (isKaalSarp) "Planets positioned along Rahu-Ketu axis. Maturation Age: 33 (Year ${profile.dobYear + 33}). Worshiping Lord Shiva brings peace." else "Planets are well distributed across houses.",
             sadeSatiPhase = sadeSatiPhase,
             sadeSatiDetails = sadeSatiDetails,
+            doshaCompletionTime = completionTimeText,
             remedies = listOf(
                 "Recite Mahamrityunjaya Mantra 108 times daily.",
                 "Offer water to the rising Sun (Surya Arghya) every morning.",
