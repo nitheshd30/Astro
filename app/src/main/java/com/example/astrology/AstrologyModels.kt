@@ -80,7 +80,11 @@ data class DashaInfo(
     val startDate: String,
     val endDate: String,
     val isCurrent: Boolean,
-    val antardashas: List<String>
+    val antardashas: List<String>,
+    val overview: String = "",
+    val positives: List<String> = emptyList(),
+    val negatives: List<String> = emptyList(),
+    val remedies: List<String> = emptyList()
 )
 
 data class DoshaReport(
@@ -118,6 +122,25 @@ data class DailyHoroscope(
     val luckyTime: String,
     val mood: String,
     val rating: Int // 1 to 5 stars
+)
+
+data class MonthlyHoroscope(
+    val rashi: ZodiacSign,
+    val month: Int, // 1 to 12
+    val year: Int,
+    val monthName: String,
+    val overallSummary: String,
+    val careerAndProfession: String,
+    val loveAndRelationships: String,
+    val wealthAndFinance: String,
+    val healthAndVitality: String,
+    val keyTransits: List<String>,
+    val luckyRemedies: List<String>,
+    val favorableDays: String,
+    val challengingDays: String,
+    val monthlyRating: Int, // 1 to 5 stars
+    val luckyColor: String,
+    val luckyGem: String
 )
 
 data class AstrologicalDetails(

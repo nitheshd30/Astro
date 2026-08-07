@@ -1,5 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +65,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.ui.components.CloudSyncDialog
+import com.example.ui.components.CreateSelfKundaliDialog
+import com.example.ui.components.OtpVerificationDialog
+import com.example.ui.components.PhoneAuthBottomSheet
 import com.example.ui.components.KundaliCanvasChart
 import com.example.viewmodel.KundaliViewModel
 
@@ -73,6 +93,10 @@ fun HomeScreen(
     val activeChart by viewModel.activeChart.collectAsState()
     val dailyHoroscope by viewModel.dailyHoroscope.collectAsState()
     val recentlyViewed by viewModel.recentlyViewed.collectAsState()
+    val userAccount by viewModel.userAccount.collectAsState()
+    val showAuthSheet by viewModel.showAuthSheet.collectAsState()
+
+    var showCloudDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -102,23 +126,100 @@ fun HomeScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Text(
-                            text = "Vedic Astrology & Planetary Guidance",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (userAccount?.phoneNumber != null) "📱 ${userAccount?.phoneNumber}" else "Vedic Astrology & Planetary Guidance",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            // Cloud Sync badge
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .clickable { showCloudDialog = true }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.CloudDone,
+                                        contentDescription = "Cloud Backup",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text("Cloud Sync", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
                     }
 
                     IconButton(
                         onClick = onNavigateToProfiles,
                         modifier = Modifier
-                            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Person,
-                            contentDescription = "Saved Profiles",
+                            contentDescription = "Saved Profiles & Account",
                             tint = MaterialTheme.colorScheme.primary
                         )
+                    }
+                }
+
+                if (userAccount == null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.toggleAuthSheet(true) },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "Login",
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "🔑 Login Required to Unlock App",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Log in with Mobile OTP or Google to generate & sync your Self Kundali online.",
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Button(
+                                onClick = { viewModel.toggleAuthSheet(true) },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                            ) {
+                                Text("Login", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                            }
+                        }
                     }
                 }
 
@@ -359,57 +460,77 @@ fun HomeScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
                         .clickable { onNavigateToHoroscope() },
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = "Horoscope",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Today's Horoscope (${horoscope.rashi.englishName})",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                    AnimatedContent(
+                        targetState = horoscope.rashi,
+                        transitionSpec = {
+                            (fadeIn(animationSpec = tween(300)) + slideInVertically { h -> h / 4 }) togetherWith
+                            (fadeOut(animationSpec = tween(200)) + slideOutVertically { h -> -h / 4 })
+                        },
+                        label = "HomeHoroscopeTransition"
+                    ) { targetRashi ->
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = "Horoscope",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Horoscope (${targetRashi.englishName})",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Daily & Monthly",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(2.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = "More",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = "More",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = horoscope.overallSummary,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 18.sp
                             )
-                        }
 
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = horoscope.overallSummary,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            lineHeight = 18.sp
-                        )
+                            Spacer(modifier = Modifier.height(12.dp))
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Daily Luck Metrics
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            item { LuckMetricItem("Lucky No", "${horoscope.luckyNumber}") }
-                            item { LuckMetricItem("Lucky Color", horoscope.luckyColor) }
-                            item { LuckMetricItem("Lucky Time", horoscope.luckyTime) }
-                            item { LuckMetricItem("Mood", horoscope.mood) }
+                            // Daily Luck Metrics
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                item { LuckMetricItem("Lucky No", "${horoscope.luckyNumber}") }
+                                item { LuckMetricItem("Lucky Color", horoscope.luckyColor) }
+                                item { LuckMetricItem("Lucky Time", horoscope.luckyTime) }
+                                item { LuckMetricItem("Mood", horoscope.mood) }
+                            }
                         }
                     }
                 }
@@ -563,6 +684,23 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showAuthSheet) {
+        PhoneAuthBottomSheet(
+            viewModel = viewModel,
+            onDismiss = { viewModel.toggleAuthSheet(false) }
+        )
+    }
+
+    OtpVerificationDialog(viewModel = viewModel)
+    CreateSelfKundaliDialog(viewModel = viewModel)
+
+    if (showCloudDialog) {
+        CloudSyncDialog(
+            viewModel = viewModel,
+            onDismiss = { showCloudDialog = false }
+        )
     }
 }
 }

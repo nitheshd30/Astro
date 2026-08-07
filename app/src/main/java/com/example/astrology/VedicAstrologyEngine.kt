@@ -391,6 +391,13 @@ object VedicAstrologyEngine {
         )
     }
 
+    private data class Quadruple<A, B, C, D>(
+        val first: A,
+        val second: B,
+        val third: C,
+        val fourth: D
+    )
+
     private data class Tuple7(
         val days: String,
         val numbers: String,
@@ -551,6 +558,65 @@ object VedicAstrologyEngine {
         return normalize360(tropicalDeg - ayanamsa)
     }
 
+    private fun getDashaAnalysis(planet: VedicPlanet): Quadruple<String, List<String>, List<String>, List<String>> {
+        return when (planet) {
+            VedicPlanet.SUN -> Quadruple(
+                "Sun (Surya) Mahadasha brings authority, soul awakening, leadership opportunities, government favors, and enhanced self-confidence.",
+                listOf("Promotion to leadership roles and authority", "Higher vitality, clear vision, and fame", "Government favor and parental support"),
+                listOf("Ego clashes with authority or elders", "Headaches, eye strain, or blood pressure issues", "Impatient temperament"),
+                listOf("Offer water to Surya (Surya Arghya) daily at sunrise", "Recite Aditya Hrudaya Stotram", "Wear Ruby (Manikya) in copper/gold if benefic")
+            )
+            VedicPlanet.MOON -> Quadruple(
+                "Moon (Chandra) Mahadasha emphasizes mind, emotions, public connection, maternal happiness, travel, and artistic creative pursuits.",
+                listOf("Emotional harmony and mental peace", "Gains in public dealings, hospitality, and trade", "Increased intuition and artistic talents"),
+                listOf("Mood swings and emotional hypersensitivity", "Water retention or cold/sinus vulnerabilities", "Overthinking and anxiety"),
+                listOf("Offer milk/water on Shivling on Mondays", "Chant 'Om Som Somaya Namah'", "Wear Natural Pearl (Moti) in silver")
+            )
+            VedicPlanet.MARS -> Quadruple(
+                "Mars (Mangal) Mahadasha ignites passion, physical energy, property acquisitions, courage, competitive success, and technical skills.",
+                listOf("Success in land, property, and construction", "Courage to overcome obstacles and rivals", "High stamina, athletic gains, and drive"),
+                listOf("Impulsive anger and conflict in relationships", "Risk of minor accidents, burns, or surgeries", "Blood-related or inflammatory issues"),
+                listOf("Recite Hanuman Chalisa daily", "Donate red lentils (masoor dal) on Tuesdays", "Wear Red Coral (Moonga) in copper/gold")
+            )
+            VedicPlanet.MERCURY -> Quadruple(
+                "Mercury (Budh) Mahadasha fosters intellect, commerce, communication, analytical mastery, education, and financial gains.",
+                listOf("Exceptional success in business, trading, and coding", "Sharp communication and strategic thinking", "Academic excellence and mental agility"),
+                listOf("Nervous exhaustion or stress from overthinking", "Communication misinterpretations if afflictions present", "Restlessness"),
+                listOf("Chant Vishnu Sahasranama or 'Om Budhaya Namah'", "Feed green grass or spinach to cows on Wednesdays", "Wear Emerald (Panna) in gold/silver")
+            )
+            VedicPlanet.JUPITER -> Quadruple(
+                "Jupiter (Guru) Mahadasha is the most benevolent period bringing wisdom, wealth expansion, spiritual growth, marriage, and childbirth.",
+                listOf("Financial prosperity, luck, and asset growth", "Spiritual wisdom, higher education, and mentorship", "Marital bliss, family happiness, and child birth"),
+                listOf("Weight gain, liver/cholesterol sluggishness", "Over-optimism leading to complacency", "Unwise financial lending"),
+                listOf("Chant 'Om Gram Greem Grom Sah Gurave Namah'", "Apply yellow sandalwood paste on forehead on Thursdays", "Wear Yellow Sapphire (Pukhraj) in gold")
+            )
+            VedicPlanet.VENUS -> Quadruple(
+                "Venus (Shukra) Mahadasha brings luxury, romance, artistic acclaim, comfort, vehicles, relationship fulfillment, and material abundance.",
+                listOf("Romance, happy marriage, and social popularity", "Purchase of vehicles, luxury goods, and property", "Creative arts, music, and fashion success"),
+                listOf("Over-indulgence in pleasures or extravagance", "Hormonal, kidney, or sugar level fluctuations", "Lethargy"),
+                listOf("Chant 'Om Shum Shukraya Namah'", "Offer white flowers or sweets to Goddess Lakshmi on Fridays", "Wear Diamond or White Zircon in silver/platinum")
+            )
+            VedicPlanet.SATURN -> Quadruple(
+                "Saturn (Shani) Mahadasha instills discipline, perseverance, karmic balance, career restructuring, and long-term enduring success.",
+                listOf("Unshakable career authority and structural growth", "Long-term maturity, discipline, and stamina", "Property, mining, or industrial prosperity"),
+                listOf("Initial delays, hard work, and feelings of isolation", "Joint pains, bone density issues, or fatigue", "Heavy responsibilities"),
+                listOf("Chant 'Om Sham Shanayscharaya Namah' on Saturdays", "Light a mustard oil lamp under a Peepal tree", "Recite Hanuman Chalisa and serve the needy")
+            )
+            VedicPlanet.RAHU -> Quadruple(
+                "Rahu Mahadasha brings rapid transformations, sudden gains, foreign opportunities, technological breakthroughs, and ambitious expansion.",
+                listOf("Sudden unexpected wealth and sudden promotions", "Foreign travel, relocation, or global business", "Breakthroughs in tech, media, and innovation"),
+                listOf("Mental illusion, anxiety, or suspicious thoughts", "Sudden fluctuations or unstable relationships", "Insomnia"),
+                listOf("Recite Durga Chalisa or Rahu Beej Mantra", "Donate black sesame or blankets to poor on Saturdays", "Wear Hessonite (Gomed) after chart verification")
+            )
+            VedicPlanet.KETU -> Quadruple(
+                "Ketu Mahadasha triggers deep spiritual liberation, intuitive breakthroughs, research success, detachment from illusion, and inner mastery.",
+                listOf("Heightened intuition and spiritual enlightenment", "Success in research, occult, and technical analysis", "Freedom from toxic ties and material clutter"),
+                listOf("Feeling detached, misunderstood, or isolated", "Undiagnosed health symptoms or skin sensitivities", "Confusion regarding direction"),
+                listOf("Chant 'Om Kem Ketave Namah'", "Offer food or care to stray dogs", "Worship Lord Ganesha regularly with Durva grass")
+            )
+        }
+    }
+
     private fun generateAccurateDashaTimeline(
         startingLord: VedicPlanet,
         degInNakshatra: Double,
@@ -574,13 +640,18 @@ object VedicAstrologyEngine {
         var startYr = birthYear
         var firstEnd = birthYear + firstPeriodRemainingYears
 
+        val firstAnalysis = getDashaAnalysis(startingLord)
         list.add(
             DashaInfo(
                 planet = startingLord,
                 startDate = "$startYr",
                 endDate = "$firstEnd",
                 isCurrent = currentYear in startYr..firstEnd,
-                antardashas = listOf("${startingLord.nameSa}-Guru", "${startingLord.nameSa}-Shani", "${startingLord.nameSa}-Budh", "${startingLord.nameSa}-Shukra")
+                antardashas = listOf("${startingLord.nameSa}-Guru", "${startingLord.nameSa}-Shani", "${startingLord.nameSa}-Budh", "${startingLord.nameSa}-Shukra"),
+                overview = firstAnalysis.first,
+                positives = firstAnalysis.second,
+                negatives = firstAnalysis.third,
+                remedies = firstAnalysis.fourth
             )
         )
 
@@ -590,6 +661,7 @@ object VedicAstrologyEngine {
             val duration = DASHA_PERIODS[lord] ?: 10
             val endYr = startYr + duration
             val isCurrent = currentYear in startYr..endYr
+            val analysis = getDashaAnalysis(lord)
 
             list.add(
                 DashaInfo(
@@ -597,7 +669,11 @@ object VedicAstrologyEngine {
                     startDate = "$startYr",
                     endDate = "$endYr",
                     isCurrent = isCurrent,
-                    antardashas = listOf("${lord.nameSa}-Guru", "${lord.nameSa}-Shani", "${lord.nameSa}-Budh", "${lord.nameSa}-Shukra")
+                    antardashas = listOf("${lord.nameSa}-Guru", "${lord.nameSa}-Shani", "${lord.nameSa}-Budh", "${lord.nameSa}-Shukra"),
+                    overview = analysis.first,
+                    positives = analysis.second,
+                    negatives = analysis.third,
+                    remedies = analysis.fourth
                 )
             )
             startYr = endYr
@@ -657,6 +733,119 @@ object VedicAstrologyEngine {
             luckyTime = "${((daySeed % 5) + 8)}:00 AM - ${((daySeed % 4) + 2)}:00 PM",
             mood = moods[(daySeed % moods.size).toInt()],
             rating = ((daySeed % 2) + 4).toInt()
+        )
+    }
+
+    fun generateMonthlyHoroscope(
+        rashi: ZodiacSign,
+        month: Int,
+        year: Int,
+        chart: FullKundaliChart? = null
+    ): MonthlyHoroscope {
+        val monthNames = listOf(
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        )
+        val validMonthIdx = (month - 1).coerceIn(0, 11)
+        val monthNameStr = "${monthNames[validMonthIdx]} $year"
+
+        val chartFactor = chart?.ascendant?.id ?: 1
+        val dashaFactor = chart?.currentMahadasha?.planet?.ordinal ?: 0
+        val monthSeed = abs(rashi.id * 10000 + year * 100 + month * 13 + chartFactor * 7 + dashaFactor * 3).toLong()
+
+        val rashiName = rashi.englishName
+        val rulingPlanet = rashi.rulingPlanet
+
+        val summaries = listOf(
+            "$monthNameStr brings a powerful cosmic shift for $rashiName. With ruling planet $rulingPlanet making favorable transits, this month emphasizes strategic growth, career advancement, and emotional clarity.",
+            "During $monthNameStr, the alignment of planets creates a fertile ground for financial expansion and long-term planning for $rashiName. Your inherent ${rashi.element} element brings stability.",
+            "A high-energy month unfolds for $rashiName in $monthNameStr. Key planetary transits illuminate your house of fortune and relationships, encouraging bold initiatives and creative mastery."
+        )
+
+        val careerInsights = listOf(
+            "💼 Career & Profession: This month brings remarkable professional momentum. Major planetary transits activate your career house, opening doors for promotions, new job offers, and high-visibility projects. Collaborative efforts with senior colleagues will bear rich fruit around the middle of $monthNameStr. If you are seeking a job change or business expansion, the 2nd and 3rd weeks present optimum opportunities.",
+            "💼 Career & Profession: A transformative period for professional goals. $rulingPlanet alignment sharpens your decision-making and leadership authority. You may receive unexpected recognition or leadership responsibilities. Ensure clear communication with clients and management during retrograde periods to avoid minor misunderstandings.",
+            "💼 Career & Profession: High focus on skill refinement and strategic business networking. The cosmic transits favor entrepreneurs and freelancers aiming for international clients or new contract launches. Patience during the first 10 days will yield major breakthroughs in the latter half of $monthNameStr."
+        )
+
+        val loveInsights = listOf(
+            "❤️ Love & Relationships: Romantic harmony is strongly emphasized in $monthNameStr. Married couples will experience deeper mutual understanding and joyous family celebrations. Singles under $rashiName may encounter a highly compatible connection through social gatherings or professional circles. Open communication will resolve past frictions effortlessly.",
+            "❤️ Love & Relationships: Emotional warmth and nurturing bonds take center stage. Venus transits radiate positive vibrations, fostering peace in family life and strengthening partnerships. A romantic weekend getaway or quality family time will reinvigorate your personal life.",
+            "❤️ Love & Relationships: A month of clarity and emotional maturity. Your house of partnerships receives benign planetary aspects, encouraging commitment and long-term relationship decisions. Trust your intuition when resolving family discussions."
+        )
+
+        val wealthInsights = listOf(
+            "💰 Wealth & Finance: Financial prospects look promising throughout $monthNameStr. Multiple streams of revenue or returns from past investments may materialize. Favorable window for property investments, gold purchases, and systematic wealth accumulation. Keep a balanced budget during the 3rd week to manage sudden travel expenses.",
+            "💰 Wealth & Finance: Steady monetary inflow accompanied by strong savings growth. Business owners can expect improved profit margins and lucrative deals. A wise mentor or financial advisor will guide you toward high-yield long-term portfolios.",
+            "💰 Wealth & Finance: Smart financial management yields high dividends. Unexpected monetary gains or bonus approvals are indicated. Avoid speculative risk-taking on impulse days and focus on debt reduction."
+        )
+
+        val healthInsights = listOf(
+            "🌿 Health & Vitality: Overall energy and physical stamina remain high during $monthNameStr. Your ${rashi.element} element balance is supported by planetary aspects. Maintaining a regular morning exercise routine, staying hydrated, and incorporating yoga or pranayama will keep stress levels minimal.",
+            "🌿 Health & Vitality: Vitality is strong, though mind-body relaxation is recommended to prevent burnout from heavy work schedules. Prioritize balanced nutrition, adequate sleep, and evening walks in nature to recharge your aura.",
+            "🌿 Health & Vitality: Good immunity and physical wellness prevail. Incorporate wholesome organic foods and herbal teas. Mindfulness practices will enhance sleep quality and mental composure."
+        )
+
+        val transitOptions = listOf(
+            listOf(
+                "☀️ Sun Transit: Illuminates your 10th House of career authority and fame.",
+                "♀ Venus Transit: Fosters deep affection and marital harmony in the 7th House.",
+                "♃ Jupiter Aspect: Bestows divine grace, wisdom, and sudden wealth gains.",
+                "☿ Mercury Direct: Eliminates contractual delays and enhances communication."
+            ),
+            listOf(
+                "♂ Mars Transit: Boosts courage, drive, and land/property opportunities.",
+                "♄ Saturn Trine: Instills discipline, long-term stability, and karmic rewards.",
+                "☽ Moon Transits: Brings auspicious dates for starting new ventures and travel.",
+                "☊ Rahu Transformation: Opens breakthrough avenues in tech and global business."
+            )
+        )
+
+        val remedyOptions = listOf(
+            listOf(
+                "🪔 Recite Aditya Hrudaya Stotram every Sunday morning for leadership & vital health.",
+                "🌺 Offer yellow flowers or sweet grains to the needy on Thursdays to invoke Guru's blessings.",
+                "🕊️ Light a sesame oil lamp at sunset on Saturdays for peace and obstacles removal."
+            ),
+            listOf(
+                "🪔 Worship Lord Ganesha daily with green Durva grass to remove all obstacles.",
+                "💧 Perform morning Surya Arghya (offering water to rising Sun) with a pinch of kumkum.",
+                "🌸 Recite Mahamrityunjaya Mantra or Hanuman Chalisa for robust health and protection."
+            )
+        )
+
+        val favDays = listOf(
+            "3rd, 8th, 12th, 18th, 22nd, 27th",
+            "4th, 9th, 15th, 19th, 24th, 29th",
+            "2nd, 7th, 11th, 16th, 21st, 28th"
+        )
+
+        val chalDays = listOf(
+            "6th, 14th, 23rd",
+            "7th, 13th, 25rd",
+            "5th, 17th, 26th"
+        )
+
+        val colors = listOf("Saffron Gold", "Celestial Blue", "Emerald Green", "Ruby Crimson", "Royal Purple")
+        val gems = listOf("Yellow Sapphire (Pukhraj)", "Blue Sapphire (Neelam)", "Emerald (Panna)", "Ruby (Manikya)", "Pearl (Moti)")
+
+        return MonthlyHoroscope(
+            rashi = rashi,
+            month = month,
+            year = year,
+            monthName = monthNameStr,
+            overallSummary = summaries[(monthSeed % summaries.size).toInt()],
+            careerAndProfession = careerInsights[(monthSeed % careerInsights.size).toInt()],
+            loveAndRelationships = loveInsights[(monthSeed % loveInsights.size).toInt()],
+            wealthAndFinance = wealthInsights[(monthSeed % wealthInsights.size).toInt()],
+            healthAndVitality = healthInsights[(monthSeed % healthInsights.size).toInt()],
+            keyTransits = transitOptions[(monthSeed % transitOptions.size).toInt()],
+            luckyRemedies = remedyOptions[(monthSeed % remedyOptions.size).toInt()],
+            favorableDays = favDays[(monthSeed % favDays.size).toInt()],
+            challengingDays = chalDays[(monthSeed % chalDays.size).toInt()],
+            monthlyRating = ((monthSeed % 2) + 4).toInt(),
+            luckyColor = colors[(monthSeed % colors.size).toInt()],
+            luckyGem = gems[(monthSeed % gems.size).toInt()]
         )
     }
 }

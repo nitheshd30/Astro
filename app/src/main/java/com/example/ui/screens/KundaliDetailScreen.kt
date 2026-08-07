@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -432,6 +433,60 @@ fun KundaliDetailScreen(
 
         // Vimshottari Dasha Timeline
         item {
+            var selectedDashaForDetails by remember { mutableStateOf<com.example.astrology.DashaInfo?>(null) }
+
+            selectedDashaForDetails?.let { dasha ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { selectedDashaForDetails = null },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = { selectedDashaForDetails = null }) {
+                            Text("Close", fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("✨ ${dasha.planet.nameSa} (${dasha.planet.nameEn}) Dasha", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                    },
+                    text = {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            Text("Period: ${dasha.startDate} – ${dasha.endDate} ${if (dasha.isCurrent) "(Active Now)" else ""}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.secondary)
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            if (dasha.overview.isNotBlank()) {
+                                Text("📌 Overview:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Text(dasha.overview, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+
+                            if (dasha.positives.isNotEmpty()) {
+                                Text("✅ Positives (Opportunities & Gains):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                                dasha.positives.forEach { pos ->
+                                    Text("• $pos", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+
+                            if (dasha.negatives.isNotEmpty()) {
+                                Text("⚠️ Negatives (Precautions & Challenges):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                                dasha.negatives.forEach { neg ->
+                                    Text("• $neg", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+
+                            if (dasha.remedies.isNotEmpty()) {
+                                Text("🕉️ Astrological Remedies & Mantras:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                dasha.remedies.forEach { rem ->
+                                    Text("• $rem", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, top = 2.dp))
+                                }
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp)
+                )
+            }
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -444,7 +499,13 @@ fun KundaliDetailScreen(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Tap on any Dasha period to view what will happen, positives, negatives & remedies.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Active Mahadasha: ${currentChart.currentMahadasha.planet.nameSa} (${currentChart.currentMahadasha.startDate} - ${currentChart.currentMahadasha.endDate})",
                         fontSize = 13.sp,
@@ -460,10 +521,11 @@ fun KundaliDetailScreen(
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
                                 .background(
-                                    if (dasha.isCurrent) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-                                    RoundedCornerShape(8.dp)
+                                    if (dasha.isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                    RoundedCornerShape(10.dp)
                                 )
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                .clickable { selectedDashaForDetails = dasha }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -472,17 +534,25 @@ fun KundaliDetailScreen(
                                     Icon(imageVector = Icons.Default.CheckCircle, contentDescription = "Active", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                 }
-                                Text(
-                                    text = "${dasha.planet.nameSa} (${dasha.planet.nameEn})",
-                                    fontSize = 13.sp,
-                                    fontWeight = if (dasha.isCurrent) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (dasha.isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
+                                Column {
+                                    Text(
+                                        text = "${dasha.planet.nameSa} (${dasha.planet.nameEn}) Mahadasha",
+                                        fontSize = 13.sp,
+                                        fontWeight = if (dasha.isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (dasha.isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Tap to view predictions & remedies ➔",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                                    )
+                                }
                             }
 
                             Text(
                                 text = "${dasha.startDate} - ${dasha.endDate}",
                                 fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

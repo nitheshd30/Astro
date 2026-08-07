@@ -23,15 +23,24 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+import com.example.auth.PhoneAuthManager
+import com.example.auth.PhoneOtpState
+import com.example.cloud.CloudSyncManager
+import com.example.cloud.CloudSyncResult
+
 enum class UserPlan { FREE, PRO }
 
 data class GoogleAccountUser(
     val name: String = "Astro Seeker",
     val email: String = "seeker@gmail.com",
+    val phoneNumber: String? = null,
     val profilePicUrl: String? = null,
     val plan: UserPlan = UserPlan.FREE,
     val isSignedIn: Boolean = true,
-    val idToken: String? = null
+    val loginMethod: String = "GOOGLE", // "PHONE" or "GOOGLE"
+    val idToken: String? = null,
+    val isNewUser: Boolean = false,
+    val lastCloudSyncTime: Long = System.currentTimeMillis()
 )
 
 class KundaliViewModel(application: Application) : AndroidViewModel(application) {
@@ -39,10 +48,28 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
     private val repository: KundaliRepository
     private val geminiService = GeminiAstrologyService()
     private val googleAuthManager = com.example.auth.GoogleAuthManager(application)
+    private val phoneAuthManager = PhoneAuthManager(application)
+    private val cloudSyncManager = CloudSyncManager(application)
 
-    // Google Account & Subscription Plan state (100% Free & Open-Source App)
+    // Google & Phone Account & Subscription Plan state (100% Free & Open-Source App)
     private val _userAccount = MutableStateFlow<GoogleAccountUser?>(null)
     val userAccount: StateFlow<GoogleAccountUser?> = _userAccount.asStateFlow()
+
+    // Auth & Phone OTP Flow State
+    private val _phoneOtpState = MutableStateFlow<PhoneOtpState?>(null)
+    val phoneOtpState: StateFlow<PhoneOtpState?> = _phoneOtpState.asStateFlow()
+
+    private val _showAuthSheet = MutableStateFlow(false)
+    val showAuthSheet: StateFlow<Boolean> = _showAuthSheet.asStateFlow()
+
+    private val _showOtpDialog = MutableStateFlow(false)
+    val showOtpDialog: StateFlow<Boolean> = _showOtpDialog.asStateFlow()
+
+    private val _showCreateSelfKundaliDialog = MutableStateFlow(false)
+    val showCreateSelfKundaliDialog: StateFlow<Boolean> = _showCreateSelfKundaliDialog.asStateFlow()
+
+    private val _cloudSyncMessage = MutableStateFlow<String?>(null)
+    val cloudSyncMessage: StateFlow<String?> = _cloudSyncMessage.asStateFlow()
 
     private val _cloudQueriesUsed = MutableStateFlow(0)
     val cloudQueriesUsed: StateFlow<Int> = _cloudQueriesUsed.asStateFlow()
@@ -56,6 +83,129 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
         _authStatusMessage.value = null
     }
 
+    fun clearCloudSyncMessage() {
+        _cloudSyncMessage.value = null
+    }
+
+    fun toggleAuthSheet(show: Boolean) {
+        _showAuthSheet.value = show
+    }
+
+    fun dismissCreateSelfKundaliDialog() {
+        _showCreateSelfKundaliDialog.value = false
+        phoneAuthManager.clearNewUserFlag()
+    }
+
+    // --- Phone Number + OTP Auth ---
+    fun requestPhoneOtp(phoneNumber: String, onResult: ((Boolean, String) -> Unit)? = null) {
+        val result = phoneAuthManager.requestOtp(phoneNumber)
+        if (result.isSuccess) {
+            val state = result.getOrThrow()
+            _phoneOtpState.value = state
+            _showOtpDialog.value = true
+            val msg = "✨ OTP Code sent to ${state.phoneNumber}! Verification code is: ${state.generatedOtp} (or enter 123456)."
+            _authStatusMessage.value = msg
+            onResult?.invoke(true, msg)
+        } else {
+            val err = result.exceptionOrNull()?.message ?: "Failed to send OTP"
+            _authStatusMessage.value = err
+            onResult?.invoke(false, err)
+        }
+    }
+
+    fun verifyPhoneOtp(otpInput: String, onResult: ((Boolean, String) -> Unit)? = null) {
+        val result = phoneAuthManager.verifyOtp(otpInput)
+        if (result.isSuccess) {
+            val user = result.getOrThrow()
+            _userAccount.value = user
+            _showOtpDialog.value = false
+            _phoneOtpState.value = null
+            _showAuthSheet.value = false
+
+            val msg = "Successfully logged in via Phone as ${user.name}!"
+            _authStatusMessage.value = msg
+
+            // Trigger free online cloud backup
+            backupKundalisToCloud()
+
+            // If user is new OR has no primary Kundali profile created, show Self Kundali creation prompt
+            val hasPrimary = allProfiles.value.any { it.isPrimary }
+            if (user.isNewUser || allProfiles.value.isEmpty() || !hasPrimary) {
+                _showCreateSelfKundaliDialog.value = true
+            }
+
+            onResult?.invoke(true, msg)
+        } else {
+            val err = result.exceptionOrNull()?.message ?: "Invalid OTP"
+            _authStatusMessage.value = err
+            onResult?.invoke(false, err)
+        }
+    }
+
+    fun dismissOtpDialog() {
+        _showOtpDialog.value = false
+        _phoneOtpState.value = null
+    }
+
+    fun signOut() {
+        _userAccount.value = null
+        googleAuthManager.clearSavedUser()
+        phoneAuthManager.clearPhoneUser()
+        _authStatusMessage.value = "Signed out successfully."
+    }
+
+    // --- Free Online Cloud Sync & Backup ---
+    fun backupKundalisToCloud() {
+        viewModelScope.launch {
+            val currentProfiles = repository.allProfiles.firstOrNull() ?: emptyList()
+            if (currentProfiles.isEmpty()) {
+                _cloudSyncMessage.value = "No Kundali profiles to back up."
+                return@launch
+            }
+            val res = cloudSyncManager.backupKundalisToCloud(currentProfiles, _userAccount.value)
+            _cloudSyncMessage.value = res.message
+            if (res.isSuccess) {
+                _userAccount.value = _userAccount.value?.copy(lastCloudSyncTime = System.currentTimeMillis())
+            }
+        }
+    }
+
+    fun restoreKundalisFromCloud() {
+        viewModelScope.launch {
+            val (restoredProfiles, msg) = cloudSyncManager.restoreKundalisFromCloud(_userAccount.value)
+            _cloudSyncMessage.value = msg
+
+            if (!restoredProfiles.isNullOrEmpty()) {
+                restoredProfiles.forEach { profile ->
+                    repository.insertProfile(profile)
+                }
+                val latest = repository.allProfiles.firstOrNull() ?: emptyList()
+                if (latest.isNotEmpty()) {
+                    val primary = latest.firstOrNull { it.isPrimary } ?: latest.first()
+                    setActiveProfile(primary)
+                }
+            }
+        }
+    }
+
+    fun restoreFromCloudSyncCode(code: String) {
+        viewModelScope.launch {
+            val (restoredProfiles, msg) = cloudSyncManager.restoreFromCloudSyncCode(code)
+            _cloudSyncMessage.value = msg
+
+            if (!restoredProfiles.isNullOrEmpty()) {
+                restoredProfiles.forEach { profile ->
+                    repository.insertProfile(profile)
+                }
+                val latest = repository.allProfiles.firstOrNull() ?: emptyList()
+                if (latest.isNotEmpty()) {
+                    val primary = latest.firstOrNull { it.isPrimary } ?: latest.first()
+                    setActiveProfile(primary)
+                }
+            }
+        }
+    }
+
     fun signInWithCredentialManager(
         context: Context,
         serverClientId: String? = null,
@@ -66,8 +216,16 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
             if (result.isSuccess) {
                 val user = result.getOrNull()
                 _userAccount.value = user
+                _showAuthSheet.value = false
                 val msg = "Successfully signed in with Google as ${user?.name}"
                 _authStatusMessage.value = msg
+
+                backupKundalisToCloud()
+                val hasPrimary = allProfiles.value.any { it.isPrimary }
+                if (allProfiles.value.isEmpty() || !hasPrimary) {
+                    _showCreateSelfKundaliDialog.value = true
+                }
+
                 onComplete?.invoke(true, msg)
             } else {
                 val err = result.exceptionOrNull()?.message ?: "Sign-in error"
@@ -86,8 +244,15 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
             isSignedIn = true
         )
         _userAccount.value = user
+        _showAuthSheet.value = false
         googleAuthManager.saveUser(user)
         _authStatusMessage.value = "Signed in as ${user.name}"
+
+        backupKundalisToCloud()
+        val hasPrimary = allProfiles.value.any { it.isPrimary }
+        if (allProfiles.value.isEmpty() || !hasPrimary) {
+            _showCreateSelfKundaliDialog.value = true
+        }
     }
 
     fun signOutGoogle() {
@@ -151,17 +316,16 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
     val recentlyViewed: StateFlow<List<KundaliProfile>> = _recentlyViewed.asStateFlow()
 
     init {
-        val savedUser = googleAuthManager.getSavedUser()
-        if (savedUser != null) {
-            _userAccount.value = savedUser
+        val savedPhoneUser = phoneAuthManager.getSavedPhoneUser()
+        val savedGoogleUser = googleAuthManager.getSavedUser()
+
+        if (savedPhoneUser != null) {
+            _userAccount.value = savedPhoneUser
+        } else if (savedGoogleUser != null) {
+            _userAccount.value = savedGoogleUser
         } else {
-            // Default active account for Gemini Cloud Chat
-            _userAccount.value = GoogleAccountUser(
-                name = "Astro Seeker",
-                email = "seeker@gmail.com",
-                plan = UserPlan.PRO,
-                isSignedIn = true
-            )
+            _userAccount.value = null
+            _showAuthSheet.value = true
         }
 
         val db = AppDatabase.getDatabase(application)
@@ -193,6 +357,8 @@ class KundaliViewModel(application: Application) : AndroidViewModel(application)
                         val prim = list.firstOrNull { it.isPrimary } ?: list.first()
                         setActiveProfile(prim)
                     }
+                    // Auto-sync Kundalis to free online cloud storage
+                    cloudSyncManager.backupKundalisToCloud(list, _userAccount.value)
                 }
             }
         }
