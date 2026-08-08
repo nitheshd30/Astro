@@ -15,12 +15,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Work
@@ -82,6 +83,9 @@ fun HoroscopeScreen(
     onBack: () -> Unit
 ) {
     val activeChart by viewModel.activeChart.collectAsState()
+    val allProfiles by viewModel.allProfiles.collectAsState()
+
+    var isKundaliSelected by remember { mutableStateOf(activeChart != null) }
     var selectedSign by remember { mutableStateOf(activeChart?.moonRashi ?: ZodiacSign.ARIES) }
 
     // Mode state: false = Daily Horoscope, true = Monthly Horoscope
@@ -92,8 +96,9 @@ fun HoroscopeScreen(
     var selectedYear by remember { mutableStateOf(currentCal.get(Calendar.YEAR)) } // e.g. 2026
 
     LaunchedEffect(activeChart) {
-        activeChart?.moonRashi?.let {
-            selectedSign = it
+        if (activeChart != null) {
+            selectedSign = activeChart!!.moonRashi
+            isKundaliSelected = true
         }
     }
 
@@ -128,10 +133,112 @@ fun HoroscopeScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (isMonthlyView) "Detailed monthly predictions across career, love, wealth & transits" else "Real-time daily planetary predictions based on Moon Rashi",
+                            text = if (isMonthlyView) "Personalized monthly predictions based on your Kundali Lagna, Dasha & transits" else "Real-time daily planetary predictions based on Moon Rashi",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+
+            // Kundali Profile Selector Bar
+            if (allProfiles.isNotEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "SELECT KUNDALI PROFILE",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+
+                                Text(
+                                    text = if (isKundaliSelected && activeChart != null) "✨ Personalized Kundali Mode" else "🌐 General Rashi Mode",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isKundaliSelected && activeChart != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(allProfiles) { profile ->
+                                    val isActive = isKundaliSelected && activeChart?.profileId == profile.id
+                                    val chipBg by animateColorAsState(
+                                        targetValue = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        animationSpec = tween(250),
+                                        label = "ProfileChipBg"
+                                    )
+                                    val chipText by animateColorAsState(
+                                        targetValue = if (isActive) Color.Black else MaterialTheme.colorScheme.onSurface,
+                                        animationSpec = tween(250),
+                                        label = "ProfileChipText"
+                                    )
+
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(chipBg)
+                                            .clickable {
+                                                viewModel.setActiveProfile(profile)
+                                                isKundaliSelected = true
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Person,
+                                                contentDescription = null,
+                                                tint = chipText,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = profile.name,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = chipText
+                                            )
+                                        }
+                                    }
+                                }
+
+                                item {
+                                    val isGeneral = !isKundaliSelected
+                                    val chipBg by animateColorAsState(
+                                        targetValue = if (isGeneral) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant,
+                                        animationSpec = tween(250),
+                                        label = "GeneralChipBg"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(chipBg)
+                                            .clickable { isKundaliSelected = false }
+                                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = "🌐 General Rashi Only",
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isGeneral) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isGeneral) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -223,14 +330,14 @@ fun HoroscopeScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
 
-                                activeChart?.let { chart ->
+                                if (isKundaliSelected && activeChart != null) {
                                     Box(
                                         modifier = Modifier
                                             .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp))
                                             .padding(horizontal = 8.dp, vertical = 3.dp)
                                     ) {
                                         Text(
-                                            text = "Kundali: ${chart.name} (${chart.moonRashi.englishName})",
+                                            text = "Chart: ${activeChart?.name} (${activeChart?.moonRashi?.englishName})",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
@@ -306,7 +413,7 @@ fun HoroscopeScreen(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ZodiacSign.entries) { sign ->
                         val isSelected = sign == selectedSign
-                        val isUserMoon = activeChart?.moonRashi == sign
+                        val isUserMoon = isKundaliSelected && activeChart?.moonRashi == sign
 
                         val chipBgColor by animateColorAsState(
                             targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
@@ -323,7 +430,9 @@ fun HoroscopeScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(chipBgColor)
-                                .clickable { selectedSign = sign }
+                                .clickable {
+                                    selectedSign = sign
+                                }
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -343,6 +452,49 @@ fun HoroscopeScreen(
                 }
             }
 
+            // Switch Back Banner if viewing general Rashi while Kundali is active
+            if (isMonthlyView && isKundaliSelected && activeChart != null && selectedSign != activeChart?.moonRashi) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f))
+                            .clickable {
+                                activeChart?.moonRashi?.let { selectedSign = it }
+                            }
+                            .padding(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Showing General Rashi Horoscope for ${selectedSign.englishName}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "Tap to view ${activeChart?.name}'s Personalized Kundali Horoscope (${activeChart?.moonRashi?.englishName})",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text("Switch Back", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Animated Horoscope View Container
             item {
                 AnimatedContent(
@@ -354,12 +506,14 @@ fun HoroscopeScreen(
                     label = "HoroscopeTransition"
                 ) { (targetSign, isMonthly, monthYear) ->
                     if (isMonthly) {
-                        val monthlyHoroscope = remember(targetSign, monthYear, activeChart) {
+                        val activeChartForHoroscope = if (isKundaliSelected && activeChart != null && targetSign == activeChart?.moonRashi) activeChart else null
+
+                        val monthlyHoroscope = remember(targetSign, monthYear, activeChartForHoroscope, isKundaliSelected) {
                             VedicAstrologyEngine.generateMonthlyHoroscope(
                                 rashi = targetSign,
                                 month = monthYear.first,
                                 year = monthYear.second,
-                                chart = activeChart
+                                chart = activeChartForHoroscope
                             )
                         }
 
@@ -508,33 +662,44 @@ private fun MonthlyHoroscopeView(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
+                // Top Badge Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (monthlyHoroscope.isPersonalizedKundali && monthlyHoroscope.profileName != null) {
+                        Box(
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
                             Text(
-                                text = "🌕 ${monthlyHoroscope.monthName}",
-                                fontSize = 18.sp,
+                                text = "✨ PERSONALIZED KUNDALI HOROSCOPE",
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "${targetSign.symbol} ${targetSign.englishName} (${targetSign.sanskritName}) • Ruler: ${targetSign.rulingPlanet}",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "🌐 GENERAL RASHI HOROSCOPE",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     Box(
                         modifier = Modifier
                             .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = "Rating: ${"★".repeat(monthlyHoroscope.monthlyRating)}",
@@ -542,6 +707,45 @@ private fun MonthlyHoroscopeView(
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.primary
                         )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "🌕 ${monthlyHoroscope.monthName}",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        if (monthlyHoroscope.isPersonalizedKundali && monthlyHoroscope.profileName != null) {
+                            Text(
+                                text = "For ${monthlyHoroscope.profileName} • Lagna: ${monthlyHoroscope.ascendantSign?.englishName ?: "N/A"} • Moon: ${monthlyHoroscope.rashi.englishName}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Active Period: ${monthlyHoroscope.currentDashaText ?: "Dasha Active"}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Text(
+                                text = "${targetSign.symbol} ${targetSign.englishName} (${targetSign.sanskritName}) • Ruler: ${targetSign.rulingPlanet}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
 
@@ -631,8 +835,17 @@ private fun MonthlyHoroscopeView(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        Text("Key Planetary Transits (${monthlyHoroscope.monthName})", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Transits influencing ${targetSign.englishName} Moon Sign", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = if (monthlyHoroscope.isPersonalizedKundali && monthlyHoroscope.profileName != null) "Key Transits for ${monthlyHoroscope.profileName} (${monthlyHoroscope.monthName})" else "Key Planetary Transits (${monthlyHoroscope.monthName})",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (monthlyHoroscope.isPersonalizedKundali) "Custom transits evaluated from natal Lagna & Dasha" else "Transits influencing ${targetSign.englishName} Moon Sign",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 

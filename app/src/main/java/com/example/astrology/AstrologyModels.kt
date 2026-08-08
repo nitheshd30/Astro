@@ -125,7 +125,11 @@ data class DailyHoroscope(
 )
 
 data class MonthlyHoroscope(
+    val profileName: String? = null,
+    val isPersonalizedKundali: Boolean = false,
     val rashi: ZodiacSign,
+    val ascendantSign: ZodiacSign? = null,
+    val currentDashaText: String? = null,
     val month: Int, // 1 to 12
     val year: Int,
     val monthName: String,

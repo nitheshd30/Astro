@@ -749,10 +749,81 @@ object VedicAstrologyEngine {
         val validMonthIdx = (month - 1).coerceIn(0, 11)
         val monthNameStr = "${monthNames[validMonthIdx]} $year"
 
-        val chartFactor = chart?.ascendant?.id ?: 1
-        val dashaFactor = chart?.currentMahadasha?.planet?.ordinal ?: 0
-        val monthSeed = abs(rashi.id * 10000 + year * 100 + month * 13 + chartFactor * 7 + dashaFactor * 3).toLong()
+        val favDays = listOf(
+            "3rd, 8th, 12th, 18th, 22nd, 27th",
+            "4th, 9th, 15th, 19th, 24th, 29th",
+            "2nd, 7th, 11th, 16th, 21st, 28th"
+        )
 
+        val chalDays = listOf(
+            "6th, 14th, 23rd",
+            "7th, 13th, 25th",
+            "5th, 17th, 26th"
+        )
+
+        val colors = listOf("Saffron Gold", "Celestial Blue", "Emerald Green", "Ruby Crimson", "Royal Purple")
+        val gems = listOf("Yellow Sapphire (Pukhraj)", "Blue Sapphire (Neelam)", "Emerald (Panna)", "Ruby (Manikya)", "Pearl (Moti)")
+
+        // 🌟 Personalized Kundali-Based Horoscope
+        if (chart != null) {
+            val name = chart.name
+            val lagna = chart.ascendant
+            val moon = chart.moonRashi
+            val dashaPlanet = chart.currentMahadasha.planet
+            val dashaName = dashaPlanet.nameEn
+            val dashaEndYear = chart.currentMahadasha.endDate.split("-").firstOrNull() ?: ""
+
+            val uniqueSeed = abs(name.hashCode().toLong() * 31L + month * 101L + year * 1009L + lagna.id * 17L + moon.id * 7L + dashaPlanet.ordinal * 13L)
+
+            val personalizedSummary = "✨ Personalized Monthly Reading for $name ($monthNameStr): As an ${lagna.englishName} Lagna (${lagna.sanskritName}) native with Moon in ${moon.englishName} (${moon.sanskritName}), your cosmic blueprint for $monthNameStr is strongly influenced by your active $dashaName Mahadasha. Transits across your ascendant and 10th house quadrants create strategic opportunities for growth and personal clarity."
+
+            val personalizedCareer = "💼 Career & Profession ($name): Your 10th house of profession is ruled by ${lagna.rulingPlanet}. Under your active $dashaName Mahadasha in $monthNameStr, key planetary transits align favorably with your natal ${lagna.englishName} Lagna. Expect recognition for ongoing projects, strategic discussions with leadership, and prime timing for business expansion or job negotiations around the 2nd and 3rd weeks."
+
+            val personalizedLove = "❤️ Love & Relationships ($name): For ${lagna.englishName} Lagna with Moon in ${moon.englishName}, Venus and Jupiter transits in $monthNameStr promote deep mutual understanding and domestic warmth. Under your $dashaName Mahadasha, communication with spouse and close partners flows with sincerity and emotional maturity."
+
+            val personalizedWealth = "💰 Wealth & Finance ($name): Financial prospects for $name look promising as your active $dashaName Mahadasha ruler aligns with your wealth houses (2nd and 11th bhavas). Smart investments, returns from past ventures, and prudent budgeting during $monthNameStr will strengthen your long-term asset security."
+
+            val personalizedHealth = "🌿 Health & Vitality ($name): Vital energy remains well-balanced for $name during $monthNameStr. Align with your ${lagna.element} Lagna element — prioritize structured routines, morning yoga/pranayama, and adequate hydration to maintain high immunity and calm mental composure."
+
+            val personalizedTransits = listOf(
+                "🌌 Active $dashaName Mahadasha: Formative influence guiding major life direction until $dashaEndYear.",
+                "☀️ Sun & ${lagna.rulingPlanet} Aspect: Illuminates your 10th House of career authority and personal prestige.",
+                "♃ Jupiter Trine on Moon (${moon.englishName}): Bestows divine wisdom, optimism, and emotional peace.",
+                "♂ Mars Transit: Boosts courage and determination in execute-phase projects."
+            )
+
+            val personalizedRemedies = listOf(
+                "🪔 Worship Lord Vishnu or Shiva on Thursdays/Mondays to strengthen your active $dashaName Mahadasha lord.",
+                "🌺 Recite Aditya Hrudaya Stotram or Gayatri Mantra daily for ${lagna.englishName} Lagna vitality and success.",
+                "🕊️ Light a sesame oil lamp at sunset on Saturdays and practice charitable acts for lasting peace."
+            )
+
+            return MonthlyHoroscope(
+                profileName = name,
+                isPersonalizedKundali = true,
+                rashi = moon,
+                ascendantSign = lagna,
+                currentDashaText = "$dashaName Mahadasha",
+                month = month,
+                year = year,
+                monthName = monthNameStr,
+                overallSummary = personalizedSummary,
+                careerAndProfession = personalizedCareer,
+                loveAndRelationships = personalizedLove,
+                wealthAndFinance = personalizedWealth,
+                healthAndVitality = personalizedHealth,
+                keyTransits = personalizedTransits,
+                luckyRemedies = personalizedRemedies,
+                favorableDays = favDays[(uniqueSeed % favDays.size).toInt()],
+                challengingDays = chalDays[(uniqueSeed % chalDays.size).toInt()],
+                monthlyRating = ((uniqueSeed % 2) + 4).toInt(),
+                luckyColor = colors[(uniqueSeed % colors.size).toInt()],
+                luckyGem = gems[(uniqueSeed % gems.size).toInt()]
+            )
+        }
+
+        // 🌐 General Rashi-Based Horoscope (When no Kundali is selected)
+        val monthSeed = abs(rashi.id * 10000L + year * 100L + month * 13L)
         val rashiName = rashi.englishName
         val rulingPlanet = rashi.rulingPlanet
 
@@ -763,27 +834,27 @@ object VedicAstrologyEngine {
         )
 
         val careerInsights = listOf(
-            "💼 Career & Profession: This month brings remarkable professional momentum. Major planetary transits activate your career house, opening doors for promotions, new job offers, and high-visibility projects. Collaborative efforts with senior colleagues will bear rich fruit around the middle of $monthNameStr. If you are seeking a job change or business expansion, the 2nd and 3rd weeks present optimum opportunities.",
-            "💼 Career & Profession: A transformative period for professional goals. $rulingPlanet alignment sharpens your decision-making and leadership authority. You may receive unexpected recognition or leadership responsibilities. Ensure clear communication with clients and management during retrograde periods to avoid minor misunderstandings.",
-            "💼 Career & Profession: High focus on skill refinement and strategic business networking. The cosmic transits favor entrepreneurs and freelancers aiming for international clients or new contract launches. Patience during the first 10 days will yield major breakthroughs in the latter half of $monthNameStr."
+            "💼 Career & Profession: This month brings remarkable professional momentum for $rashiName. Major planetary transits activate your career house, opening doors for promotions, new job offers, and high-visibility projects. Collaborative efforts with senior colleagues will bear rich fruit around the middle of $monthNameStr.",
+            "💼 Career & Profession: A transformative period for professional goals for $rashiName. $rulingPlanet alignment sharpens your decision-making and leadership authority. You may receive unexpected recognition or leadership responsibilities.",
+            "💼 Career & Profession: High focus on skill refinement and strategic business networking for $rashiName. The cosmic transits favor entrepreneurs and freelancers aiming for international clients or new contract launches."
         )
 
         val loveInsights = listOf(
-            "❤️ Love & Relationships: Romantic harmony is strongly emphasized in $monthNameStr. Married couples will experience deeper mutual understanding and joyous family celebrations. Singles under $rashiName may encounter a highly compatible connection through social gatherings or professional circles. Open communication will resolve past frictions effortlessly.",
-            "❤️ Love & Relationships: Emotional warmth and nurturing bonds take center stage. Venus transits radiate positive vibrations, fostering peace in family life and strengthening partnerships. A romantic weekend getaway or quality family time will reinvigorate your personal life.",
-            "❤️ Love & Relationships: A month of clarity and emotional maturity. Your house of partnerships receives benign planetary aspects, encouraging commitment and long-term relationship decisions. Trust your intuition when resolving family discussions."
+            "❤️ Love & Relationships: Romantic harmony is strongly emphasized for $rashiName in $monthNameStr. Married couples will experience deeper mutual understanding and joyous family celebrations. Singles under $rashiName may encounter a highly compatible connection.",
+            "❤️ Love & Relationships: Emotional warmth and nurturing bonds take center stage for $rashiName. Venus transits radiate positive vibrations, fostering peace in family life and strengthening partnerships.",
+            "❤️ Love & Relationships: A month of clarity and emotional maturity for $rashiName. Your house of partnerships receives benign planetary aspects, encouraging commitment and long-term relationship decisions."
         )
 
         val wealthInsights = listOf(
-            "💰 Wealth & Finance: Financial prospects look promising throughout $monthNameStr. Multiple streams of revenue or returns from past investments may materialize. Favorable window for property investments, gold purchases, and systematic wealth accumulation. Keep a balanced budget during the 3rd week to manage sudden travel expenses.",
-            "💰 Wealth & Finance: Steady monetary inflow accompanied by strong savings growth. Business owners can expect improved profit margins and lucrative deals. A wise mentor or financial advisor will guide you toward high-yield long-term portfolios.",
-            "💰 Wealth & Finance: Smart financial management yields high dividends. Unexpected monetary gains or bonus approvals are indicated. Avoid speculative risk-taking on impulse days and focus on debt reduction."
+            "💰 Wealth & Finance: Financial prospects look promising for $rashiName throughout $monthNameStr. Multiple streams of revenue or returns from past investments may materialize. Favorable window for gold and long-term savings.",
+            "💰 Wealth & Finance: Steady monetary inflow accompanied by strong savings growth for $rashiName. Business owners can expect improved profit margins and lucrative deals.",
+            "💰 Wealth & Finance: Smart financial management yields high dividends for $rashiName. Unexpected monetary gains or bonus approvals are indicated."
         )
 
         val healthInsights = listOf(
-            "🌿 Health & Vitality: Overall energy and physical stamina remain high during $monthNameStr. Your ${rashi.element} element balance is supported by planetary aspects. Maintaining a regular morning exercise routine, staying hydrated, and incorporating yoga or pranayama will keep stress levels minimal.",
-            "🌿 Health & Vitality: Vitality is strong, though mind-body relaxation is recommended to prevent burnout from heavy work schedules. Prioritize balanced nutrition, adequate sleep, and evening walks in nature to recharge your aura.",
-            "🌿 Health & Vitality: Good immunity and physical wellness prevail. Incorporate wholesome organic foods and herbal teas. Mindfulness practices will enhance sleep quality and mental composure."
+            "🌿 Health & Vitality: Overall energy and physical stamina remain high for $rashiName during $monthNameStr. Your ${rashi.element} element balance is supported by planetary aspects.",
+            "🌿 Health & Vitality: Vitality is strong for $rashiName, though mind-body relaxation is recommended to prevent burnout from heavy work schedules.",
+            "🌿 Health & Vitality: Good immunity and physical wellness prevail for $rashiName. Incorporate wholesome organic foods and herbal teas."
         )
 
         val transitOptions = listOf(
@@ -810,26 +881,13 @@ object VedicAstrologyEngine {
             listOf(
                 "🪔 Worship Lord Ganesha daily with green Durva grass to remove all obstacles.",
                 "💧 Perform morning Surya Arghya (offering water to rising Sun) with a pinch of kumkum.",
-                "🌸 Recite Mahamrityunjaya Mantra or Hanuman Chalisa for robust health and protection."
+                "🌸 Recite Mahamrityujanaya Mantra or Hanuman Chalisa for robust health and protection."
             )
         )
 
-        val favDays = listOf(
-            "3rd, 8th, 12th, 18th, 22nd, 27th",
-            "4th, 9th, 15th, 19th, 24th, 29th",
-            "2nd, 7th, 11th, 16th, 21st, 28th"
-        )
-
-        val chalDays = listOf(
-            "6th, 14th, 23rd",
-            "7th, 13th, 25rd",
-            "5th, 17th, 26th"
-        )
-
-        val colors = listOf("Saffron Gold", "Celestial Blue", "Emerald Green", "Ruby Crimson", "Royal Purple")
-        val gems = listOf("Yellow Sapphire (Pukhraj)", "Blue Sapphire (Neelam)", "Emerald (Panna)", "Ruby (Manikya)", "Pearl (Moti)")
-
         return MonthlyHoroscope(
+            profileName = null,
+            isPersonalizedKundali = false,
             rashi = rashi,
             month = month,
             year = year,
